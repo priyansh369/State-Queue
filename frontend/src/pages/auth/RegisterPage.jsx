@@ -18,7 +18,8 @@ export default function RegisterPage() {
     try {
       setLoading(true);
       await register({ name, email, password, role });
-      navigate(`/verify-email?email=${encodeURIComponent(email)}`);
+      toast.success("Account created. You can sign in now.");
+      navigate("/login");
     } catch (error) {
       toast.error(error?.response?.data?.error?.message || "Registration failed");
     } finally {

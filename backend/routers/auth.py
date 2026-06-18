@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from datetime import timedelta
+import logging
 
 import models, schemas
 from auth_utils import (
@@ -8,25 +8,41 @@ from auth_utils import (
     get_password_hash,
     is_bcrypt_hash,
     verify_password,
-    create_email_token,
-    EMAIL_VERIFICATION_TOKEN_EXPIRE_MINUTES,
 )
 from database import get_db
 from mongo import next_id, safe_insert_one, utcnow
-from email_service import send_verification_email
+from email_validator import is_real_email
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=schemas.RegistrationResponse)
-def register_user(user_in: schemas.UserCreate, background_tasks: BackgroundTasks, db=Depends(get_db)):
+def register_user(user_in: schemas.UserCreate, db=Depends(get_db)):
+    # Reject obviously fake or disposable emails before they reach the DB.
+    # Real emails can log in immediately; no verification email is sent.
+    ok, reason = is_real_email(user_in.email)
+    if not ok:
+        logger.info("Rejected registration for %s: %s", user_in.email, reason)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Please use a real, deliverable email address. "
+                "Disposable and typo'd domains are not accepted."
+            ),
+        )
+
     existing = db.users.find_one({"email": user_in.email})
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered",
         )
-    if user_in.role not in [
+
+    # Convert role to uppercase and validate
+    role = user_in.role.upper() if isinstance(user_in.role, str) else user_in.role
+
+    if role not in [
         models.UserRoleEnum.PATIENT,
         models.UserRoleEnum.DOCTOR,
         models.UserRoleEnum.RECEPTIONIST,
@@ -37,9 +53,6 @@ def register_user(user_in: schemas.UserCreate, background_tasks: BackgroundTasks
             detail="Invalid role",
         )
 
-    raw_token, hashed_token = create_email_token("email_verification")
-    expiry = utcnow() + timedelta(minutes=EMAIL_VERIFICATION_TOKEN_EXPIRE_MINUTES)
-
     user = {
         "id": next_id("users"),
         "name": user_in.name,
@@ -48,11 +61,6 @@ def register_user(user_in: schemas.UserCreate, background_tasks: BackgroundTasks
         "role": user_in.role,
         "is_available": True,
         "created_at": utcnow(),
-        "email_verified": False,
-        "verification_token": hashed_token,
-        "verification_token_expiry": expiry,
-        "password_reset_token": None,
-        "password_reset_token_expiry": None,
     }
     try:
         safe_insert_one(db.users, user)
@@ -62,15 +70,12 @@ def register_user(user_in: schemas.UserCreate, background_tasks: BackgroundTasks
             detail="Email already registered",
         )
 
-    background_tasks.add_task(send_verification_email, user_in.email, raw_token)
-
     return {
         "id": user["id"],
         "name": user["name"],
         "email": user["email"],
         "role": user["role"],
-        "email_verified": False,
-        "message": "Registration successful. Check your email to verify your account."
+        "message": "Registration successful. You can log in now."
     }
 
 
@@ -85,12 +90,6 @@ def login(
             detail="Incorrect email or password",
         )
 
-    if not user.get("email_verified", False):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Email not verified. Check your inbox for verification link.",
-        )
-
     if not is_bcrypt_hash(user.get("password", "")):
         new_hash = get_password_hash(form_data.password)
         db.users.update_one({"id": user["id"]}, {"$set": {"password": new_hash}})
@@ -100,7 +99,6 @@ def login(
         user_id=user["id"],
         role=user["role"],
         name=user["name"],
-        email_verified=user.get("email_verified", False),
     )
 
 
@@ -113,3 +111,24 @@ def list_doctors(db=Depends(get_db)):
         ).sort("name", 1)
     )
     return doctors
+
+
+@router.post("/reset-password")
+def reset_password(payload: schemas.DirectPasswordReset, db=Depends(get_db)):
+    """
+    Reset password by email + new password. No email token is used because
+    we don't have email delivery in this build. The response is intentionally
+    generic so a stranger cannot use this endpoint to enumerate accounts.
+    """
+    user = db.users.find_one({"email": payload.email})
+    if not user:
+        # Don't reveal whether the email exists.
+        return {"message": "If the email exists, the password has been reset."}
+
+    new_hash = get_password_hash(payload.new_password)
+    db.users.update_one(
+        {"id": user["id"]},
+        {"$set": {"password": new_hash}},
+    )
+    logger.info("Password reset via direct email flow for user id=%s", user["id"])
+    return {"message": "If the email exists, the password has been reset."}

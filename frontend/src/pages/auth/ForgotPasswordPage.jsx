@@ -6,18 +6,34 @@ import api from "../../utils/api";
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const onSubmit = async (e) => {
     e.preventDefault();
+
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+    if (password.length < 8) {
+      toast.error("Password must be at least 8 characters");
+      return;
+    }
+
     try {
       setLoading(true);
-      await api.post("/auth/request-password-reset", { email });
+      await api.post("/auth/reset-password", {
+        email,
+        new_password: password,
+      });
       setSubmitted(true);
-      toast.success("If email exists, reset link will be sent");
+      toast.success("Password reset. You can sign in now.");
     } catch (error) {
-      toast.error(error?.response?.data?.error?.message || "Failed to send reset email");
+      toast.error(error?.response?.data?.error?.message || "Failed to reset password");
     } finally {
       setLoading(false);
     }
@@ -32,21 +48,12 @@ export default function ForgotPasswordPage() {
               ✓
             </div>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
-              Check your email
+              Password reset
             </h1>
-            <p className="mt-1 text-sm text-slate-600">Password reset link sent</p>
+            <p className="mt-1 text-sm text-slate-600">You can now sign in with the new password.</p>
           </div>
 
           <div className="bg-white/80 backdrop-blur rounded-2xl shadow-xl shadow-slate-900/5 border border-slate-200 p-6 sm:p-8">
-            <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <p className="text-sm text-slate-700">
-                We've sent a password reset link to <strong>{email}</strong>
-              </p>
-              <p className="text-xs text-slate-600 mt-2">
-                Click the link in the email to reset your password. The link will expire in 30 minutes.
-              </p>
-            </div>
-
             <button
               type="button"
               onClick={() => navigate("/login")}
@@ -55,10 +62,6 @@ export default function ForgotPasswordPage() {
               Back to login
             </button>
           </div>
-
-          <p className="text-center text-xs text-slate-500 mt-6">
-            Didn't receive the email? Check your spam folder.
-          </p>
         </div>
       </div>
     );
@@ -74,7 +77,7 @@ export default function ForgotPasswordPage() {
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
             Reset password
           </h1>
-          <p className="mt-1 text-sm text-slate-600">Enter your email to receive a reset link</p>
+          <p className="mt-1 text-sm text-slate-600">Enter your email and a new password.</p>
         </div>
 
         <div className="bg-white/80 backdrop-blur rounded-2xl shadow-xl shadow-slate-900/5 border border-slate-200 p-6 sm:p-8">
@@ -91,12 +94,46 @@ export default function ForgotPasswordPage() {
               />
             </div>
 
+            <div>
+              <label className="block text-sm font-medium text-slate-700">New password</label>
+              <div className="relative mt-1">
+                <input
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 pr-12 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min 8 chars with upper/lower/number/symbol"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? "👁️‍🗨️" : "👁️"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Confirm new password</label>
+              <input
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
+                type={showPassword ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                required
+              />
+            </div>
+
             <button
               type="submit"
               disabled={loading}
               className="w-full rounded-xl bg-blue-600 text-white py-2.5 font-semibold shadow hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
             >
-              {loading ? "Sending..." : "Send reset link"}
+              {loading ? "Resetting..." : "Reset password"}
             </button>
           </form>
 
