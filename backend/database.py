@@ -1,4 +1,259 @@
+"""
+PostgreSQL data layer (SQLAlchemy Core + psycopg 3).
+
+Rows travel through the app as plain dicts, the same shape the routers and
+services already use. Each HTTP request runs in ONE transaction (see get_db):
+if anything fails, nothing is written, so a patient, their appointment and
+their token can never end up half-updated.
+
+Timestamps are stored as naive UTC (TIMESTAMP WITHOUT TIME ZONE), matching
+utcnow() below and the API's existing output.
+"""
 from __future__ import annotations
 
-# Backward-compatible shim for existing imports.
-from mongo import db, get_db  # noqa: F401
+import os
+from datetime import datetime, timezone
+from typing import Any, Iterator
+
+from dotenv import load_dotenv
+from fastapi import Depends
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    func,
+    insert as sa_insert,
+    select,
+    text,
+    update as sa_update,
+)
+from sqlalchemy.engine import Connection, Engine
+
+load_dotenv()
+
+
+def _normalize_url(url: str) -> str:
+    # Hosts (Render, Neon, Supabase) hand out postgres:// or postgresql:// URLs;
+    # point SQLAlchemy at the psycopg 3 driver explicitly.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+DATABASE_URL = _normalize_url(
+    os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5432/statq")
+)
+
+engine: Engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,  # survive idle connections dropped by hosted Postgres
+    pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+    max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "5")),
+)
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+# ---------------------------------------------------------------------------
+# Schema
+# ---------------------------------------------------------------------------
+metadata = MetaData()
+
+users = Table(
+    "users",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("name", String(120), nullable=False),
+    Column("email", String(320), nullable=False, unique=True),
+    Column("password", String(255), nullable=False),
+    Column("role", String(20), nullable=False, index=True),
+    Column("is_available", Boolean, nullable=False, server_default=text("true")),
+    Column("created_at", DateTime, nullable=False),
+    # One-time password reset code issued by reception (see routers/reception.py).
+    Column("reset_code_hash", String(64)),
+    Column("reset_expires_at", DateTime),
+    Column("reset_attempts", Integer, nullable=False, server_default=text("0")),
+    Column("reset_issued_by", Integer),
+    CheckConstraint("role IN ('patient', 'doctor', 'receptionist', 'admin')", name="users_role_check"),
+)
+# Emails are matched case-insensitively at login/sign-up; enforce that here too.
+Index("users_email_lower_key", func.lower(users.c.email), unique=True)
+
+patients = Table(
+    "patients",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("name", String(120), nullable=False),
+    Column("age", Integer, nullable=False),
+    Column("gender", String(10), nullable=False),
+    Column("contact_number", String(32), nullable=False),
+    Column("symptoms", Text, nullable=False),
+    Column("priority", String(20), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("queue_number", Integer, nullable=False),
+    Column("doctor_id", Integer, ForeignKey("users.id"), nullable=False),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("created_at", DateTime, nullable=False),
+    Column("started_serving_at", DateTime),
+    Column("completed_at", DateTime),
+    UniqueConstraint("doctor_id", "queue_number", name="patients_doctor_queue_number_key"),
+    CheckConstraint("priority IN ('normal', 'emergency')", name="patients_priority_check"),
+    CheckConstraint("status IN ('waiting', 'completed', 'cancelled')", name="patients_status_check"),
+    Index("ix_patients_doctor_status", "doctor_id", "status"),
+    Index("ix_patients_user", "user_id"),
+    Index("ix_patients_created_at", "created_at"),
+)
+
+appointments = Table(
+    "appointments",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("patient_id", Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False),
+    Column("doctor_id", Integer, ForeignKey("users.id"), nullable=False),
+    Column("appointment_date", DateTime, nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("created_at", DateTime, nullable=False),
+    Column("started_at", DateTime),
+    Column("completed_at", DateTime),
+    CheckConstraint("status IN ('waiting', 'completed', 'cancelled')", name="appointments_status_check"),
+    Index("ix_appointments_patient", "patient_id", "appointment_date"),
+    Index("ix_appointments_doctor_status", "doctor_id", "status"),
+)
+
+audit_logs = Table(
+    "audit_logs",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id"), nullable=False),
+    Column("action", String(120), nullable=False),
+    Column("patient_id", Integer, ForeignKey("patients.id", ondelete="SET NULL")),
+    Column("timestamp", DateTime, nullable=False),
+    Index("ix_audit_logs_timestamp", "timestamp"),
+    Index("ix_audit_logs_patient", "patient_id"),
+)
+
+opd_tokens = Table(
+    "opd_tokens",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("token_number", Integer, nullable=False),
+    Column("patient_id", Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False),
+    Column("doctor_id", Integer, ForeignKey("users.id"), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("created_at", DateTime, nullable=False),
+    Column("called_at", DateTime),
+    Column("completed_at", DateTime),
+    Column("token_day", String(10), nullable=False),  # YYYY-MM-DD (UTC); numbers restart daily
+    UniqueConstraint("doctor_id", "token_day", "token_number", name="opd_tokens_doctor_day_number_key"),
+    CheckConstraint(
+        "status IN ('waiting', 'in_progress', 'completed', 'cancelled')", name="opd_tokens_status_check"
+    ),
+    Index("ix_opd_tokens_doctor_status", "doctor_id", "status"),
+    Index("ix_opd_tokens_patient", "patient_id"),
+)
+
+
+def ensure_schema() -> None:
+    """Create any missing tables and indexes. Safe to run on every startup."""
+    metadata.create_all(engine)
+
+
+def ping_database() -> dict[str, str]:
+    with engine.connect() as conn:
+        name = conn.execute(text("select current_database()")).scalar_one()
+    return {"status": "ok", "database": name}
+
+
+# ---------------------------------------------------------------------------
+# Request-scoped transaction
+# ---------------------------------------------------------------------------
+def _db_session() -> Iterator[Connection]:
+    """
+    One connection + transaction per request. Commits when the endpoint
+    returns normally and rolls back if it raises. Code that must keep a
+    write even when it then raises (e.g. counting a wrong reset code)
+    calls db.commit() itself first.
+    """
+    with engine.connect() as conn:
+        try:
+            yield conn
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+
+
+# scope="function" runs the commit right after the endpoint returns and
+# BEFORE the response is sent, so a client that immediately re-fetches
+# always sees its own write.
+get_db = _db_session
+DB = Depends(_db_session, scope="function")
+
+
+# ---------------------------------------------------------------------------
+# Small query helpers returning dicts
+# ---------------------------------------------------------------------------
+def _as_dict(row) -> dict[str, Any] | None:
+    return dict(row._mapping) if row is not None else None
+
+
+def find_one(db: Connection, table: Table, *where, order_by=None) -> dict[str, Any] | None:
+    stmt = select(table).where(*where)
+    if order_by is not None:
+        stmt = stmt.order_by(*(order_by if isinstance(order_by, (list, tuple)) else [order_by]))
+    return _as_dict(db.execute(stmt.limit(1)).first())
+
+
+def find_all(db: Connection, table: Table, *where, order_by=None, limit: int | None = None) -> list[dict[str, Any]]:
+    stmt = select(table).where(*where)
+    if order_by is not None:
+        stmt = stmt.order_by(*(order_by if isinstance(order_by, (list, tuple)) else [order_by]))
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    return [dict(r._mapping) for r in db.execute(stmt)]
+
+
+def count(db: Connection, table: Table, *where) -> int:
+    return int(db.execute(select(func.count()).select_from(table).where(*where)).scalar_one())
+
+
+def insert_row(db: Connection, table: Table, values: dict[str, Any]) -> dict[str, Any]:
+    row = db.execute(sa_insert(table).values(**values).returning(*table.c)).first()
+    return dict(row._mapping)
+
+
+def update_rows(db: Connection, table: Table, values: dict[str, Any], *where) -> int:
+    return db.execute(sa_update(table).where(*where).values(**values)).rowcount
+
+
+def update_returning(db: Connection, table: Table, values: dict[str, Any], *where) -> dict[str, Any] | None:
+    row = db.execute(sa_update(table).where(*where).values(**values).returning(*table.c)).first()
+    return _as_dict(row)
+
+
+# Advisory-lock namespaces for numbering (first key of pg_advisory_xact_lock).
+LOCK_QUEUE_NUMBER = 1
+LOCK_TOKEN_NUMBER = 2
+
+
+def lock_numbering(db: Connection, namespace: int, doctor_id: int) -> None:
+    """
+    Serialize "max + 1" number allocation for one doctor until this
+    transaction ends, so two concurrent bookings can't pick the same number.
+    Other doctors are not blocked. The unique constraints remain the backstop.
+    """
+    db.execute(text("SELECT pg_advisory_xact_lock(:ns, :doctor)"), {"ns": namespace, "doctor": doctor_id})

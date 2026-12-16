@@ -2,7 +2,7 @@
 
 Full-stack hospital management SaaS demo with:
 
-- **Backend**: FastAPI + SQLite (`backend/`)
+- **Backend**: FastAPI + PostgreSQL (`backend/`)
 - **Frontend**: React + Vite (`frontend/`)
 - **Panels**: Patient, Doctor, Reception (role-based)
 
@@ -13,8 +13,23 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\activate  # Windows
 pip install -r requirements.txt
+copy .env.example .env   # then set DATABASE_URL and JWT_SECRET_KEY
 uvicorn main:app --reload --port 8000
 ```
+
+Create the database once (local Postgres example): `createdb -U postgres statq`.
+Tables are created automatically on startup. `GET /health/db` reports whether
+PostgreSQL is reachable.
+
+#### Moving existing data from MongoDB
+
+```bash
+pip install pymongo
+python mongo_to_postgres.py --mongo-uri "mongodb+srv://..." --mongo-db statq
+```
+
+It copies everything (keeping ids) into `DATABASE_URL` in one transaction and
+lists any records it had to skip because what they point to no longer exists.
 
 API docs: `http://localhost:8000/docs`
 
@@ -33,6 +48,9 @@ App: `http://localhost:5173`
 - Use **Register** to create patient/doctor/receptionist accounts.
 - Login redirects to the correct panel based on role.
 - Emergency patients are surfaced at the top of queues, with basic wait-time estimation.
+- There is no email delivery. A user who forgets their password asks reception, who issues a
+  one-time reset code (valid 15 minutes) from the Reception dashboard; the user enters it on the
+  Forgot Password page. Logged-in users can change their password from the header.
 
 ### Optional: Twilio SMS Notifications
 
@@ -56,6 +74,8 @@ If these are not set, SMS functions are safely skipped.
 - Push this repo to GitHub.
 - In Render, create a new Blueprint service and select this repo.
 - Render will read `render.yaml` and create the FastAPI service.
+- Create a PostgreSQL database (Neon or Supabase have free tiers; Render's free
+  Postgres expires after 30 days) and set `DATABASE_URL` on the Render service.
 - Set `CORS_ORIGINS` in Render to your frontend URL (for example `https://your-app.vercel.app`).
 
 2. Deploy frontend on Vercel

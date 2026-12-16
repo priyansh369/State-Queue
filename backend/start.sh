@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-
-uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+# Run from the backend folder: modules import each other as top-level names (import models, ...).
+cd "$(dirname "$0")"
+exec uvicorn main:app --host 0.0.0.0 --port "${PORT:-8000}"

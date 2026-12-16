@@ -83,22 +83,50 @@ class PasswordResetRequest(BaseModel):
         return value
 
 
-class DirectPasswordReset(BaseModel):
+def _check_password_strength(value: str) -> str:
+    has_upper = any(ch.isupper() for ch in value)
+    has_lower = any(ch.islower() for ch in value)
+    has_digit = any(ch.isdigit() for ch in value)
+    has_special = any(not ch.isalnum() for ch in value)
+    if not (has_upper and has_lower and has_digit and has_special):
+        raise ValueError(
+            "Password must include uppercase, lowercase, number, and special character"
+        )
+    return value
+
+
+class CodePasswordReset(BaseModel):
+    """Reset with a one-time code issued by reception/admin (no email delivery)."""
+
     email: EmailStr
+    code: str = Field(min_length=4, max_length=32)
     new_password: str = Field(min_length=8, max_length=72)
 
     @field_validator("new_password")
     @classmethod
     def validate_password_strength(cls, value: str) -> str:
-        has_upper = any(ch.isupper() for ch in value)
-        has_lower = any(ch.islower() for ch in value)
-        has_digit = any(ch.isdigit() for ch in value)
-        has_special = any(not ch.isalnum() for ch in value)
-        if not (has_upper and has_lower and has_digit and has_special):
-            raise ValueError(
-                "Password must include uppercase, lowercase, number, and special character"
-            )
-        return value
+        return _check_password_strength(value)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        return _check_password_strength(value)
+
+
+class ResetCodeRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetCodeOut(BaseModel):
+    email: EmailStr
+    name: str
+    code: str
+    expires_at: datetime
 
 
 class PatientBase(BaseModel):
@@ -276,7 +304,7 @@ class OpdTokenOut(BaseModel):
     token_number: int
     patient_id: int
     doctor_id: int
-    status: Literal["waiting", "in_progress", "completed"]
+    status: Literal["waiting", "in_progress", "completed", "cancelled"]
     created_at: datetime
     called_at: Optional[datetime]
     completed_at: Optional[datetime]

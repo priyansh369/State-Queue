@@ -6,8 +6,11 @@ starlette==0.52.1
 pydantic==2.12.5
 typing_extensions==4.15.0
 
-# Database
-pymongo==4.15.4
+# Database (PostgreSQL)
+SQLAlchemy==2.0.47
+psycopg[binary]==3.2.13
+
+# DNS MX lookups for real-email validation at sign-up
 dnspython==2.8.0
 certifi==2026.2.25
 

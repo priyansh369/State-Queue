@@ -1,6 +1,10 @@
 """
 Real-email validation for registration.
 
+Named real_email (not email_validator) on purpose: a local email_validator.py
+would shadow the PyPI email-validator package that pydantic's EmailStr imports,
+breaking every request with an email field.
+
 Catches two common fakes that slip past pydantic's EmailStr regex:
 
   1. Disposable / temp-mail domains (mailinator, tempmail, guerrillamail, ...).

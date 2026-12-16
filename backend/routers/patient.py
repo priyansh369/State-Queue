@@ -1,8 +1,8 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 import models, schemas
-from auth_utils import require_role
-from database import get_db
+from auth_utils import get_current_user, require_role
+from database import DB, appointments, find_all, find_one, patients, users
 from ml_engine import compute_patient_eta_minutes, compute_queue_estimates, estimate_next_service_minutes
 from realtime import emit_queue_update
 from sms_notifications import notify_new_appointment_sms
@@ -17,14 +17,34 @@ from ws_payloads import patient_payload
 router = APIRouter(prefix="/patient", tags=["patient"])
 
 
+def _get_visible_patient(db, patient_id: int, current_user: dict) -> dict:
+    """
+    Load a patient record the caller may see: a patient only their own bookings,
+    a doctor only patients assigned to them, reception/admin anyone.
+    Anything else is a 404 so IDs can't be probed.
+    """
+    patient = find_one(db, patients, patients.c.id == patient_id)
+    role = current_user.get("role")
+    allowed = patient is not None and (
+        role in (models.UserRoleEnum.RECEPTIONIST, models.UserRoleEnum.ADMIN)
+        or (role == models.UserRoleEnum.DOCTOR and patient.get("doctor_id") == current_user["id"])
+        or (role == models.UserRoleEnum.PATIENT and patient.get("user_id") == current_user["id"])
+    )
+    if not allowed:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    return patient
+
+
 @router.post("/book", response_model=schemas.PatientOut)
 def book_appointment(
     patient_in: schemas.PatientCreate,
     background_tasks: BackgroundTasks,
-    db=Depends(get_db),
+    db=DB,
     current_user=Depends(require_role(models.UserRoleEnum.PATIENT)),
 ):
-    doctor = db.users.find_one({"id": patient_in.doctor_id, "role": models.UserRoleEnum.DOCTOR})
+    doctor = find_one(
+        db, users, users.c.id == patient_in.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR
+    )
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
     if not doctor.get("is_available", True):
@@ -65,10 +85,8 @@ def book_appointment(
 
 
 @router.get("/status/{id}", response_model=schemas.QueuePatient)
-def get_status(id: int, db=Depends(get_db)):
-    patient = db.patients.find_one({"id": id})
-    if not patient:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+def get_status(id: int, db=DB, current_user: dict = Depends(get_current_user)):
+    patient = _get_visible_patient(db, id, current_user)
     estimates = compute_queue_estimates(db, patient["doctor_id"])
     token_number = next(
         (idx + 1 for idx, e in enumerate(estimates) if e.patient.get("id") == patient["id"]),
@@ -79,10 +97,8 @@ def get_status(id: int, db=Depends(get_db)):
 
 
 @router.get("/live-status/{id}", response_model=schemas.LiveQueueStatus)
-def get_live_status(id: int, db=Depends(get_db)):
-    patient = db.patients.find_one({"id": id})
-    if not patient:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+def get_live_status(id: int, db=DB, current_user: dict = Depends(get_current_user)):
+    patient = _get_visible_patient(db, id, current_user)
 
     estimates = compute_queue_estimates(db, patient["doctor_id"])
     now_serving = estimates[0].patient if estimates else None
@@ -107,8 +123,11 @@ def get_live_status(id: int, db=Depends(get_db)):
 
 
 @router.get("/appointments/{id}", response_model=list[schemas.AppointmentOut])
-def get_appointments(id: int, db=Depends(get_db)):
-    appointments = list(
-        db.appointments.find({"patient_id": id}, {"_id": 0}).sort("appointment_date", -1)
+def get_appointments(id: int, db=DB, current_user: dict = Depends(get_current_user)):
+    _get_visible_patient(db, id, current_user)
+    return find_all(
+        db,
+        appointments,
+        appointments.c.patient_id == id,
+        order_by=appointments.c.appointment_date.desc(),
     )
-    return appointments

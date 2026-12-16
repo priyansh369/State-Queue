@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta
+import hashlib
+import hmac
 import os
+import secrets
 from typing import Optional
 
 import bcrypt
@@ -9,7 +12,7 @@ from jose import JWTError, jwt
 from passlib.hash import pbkdf2_sha256
 
 import models, schemas
-from database import get_db
+from database import DB, find_one, users
 
 SECRET_KEY = "Secret"
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", SECRET_KEY)
@@ -17,6 +20,34 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 8
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+# One-time password reset codes, issued by reception/admin (there is no email delivery).
+RESET_CODE_TTL_MINUTES = 15
+RESET_CODE_MAX_ATTEMPTS = 5
+# No 0/O/1/I so codes are easy to read out over the phone.
+_RESET_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def generate_reset_code(length: int = 8) -> str:
+    return "".join(secrets.choice(_RESET_CODE_ALPHABET) for _ in range(length))
+
+
+def normalize_reset_code(code: str) -> str:
+    return "".join(code.split()).replace("-", "").upper()
+
+
+def hash_reset_code(code: str) -> str:
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        normalize_reset_code(code).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def reset_code_matches(code: str, stored_hash: str | None) -> bool:
+    if not stored_hash:
+        return False
+    return hmac.compare_digest(hash_reset_code(code), stored_hash)
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password:
@@ -52,8 +83,17 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
-async def get_current_user(
-    token: str = Depends(oauth2_scheme), db=Depends(get_db)
+def decode_access_token(token: str) -> dict | None:
+    """Return {"user_id", "role"} for a valid token, else None."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return {"user_id": int(payload["sub"]), "role": payload.get("role")}
+    except (JWTError, KeyError, TypeError, ValueError):
+        return None
+
+
+def get_current_user(
+    token: str = Depends(oauth2_scheme), db=DB
 ) -> dict:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -77,7 +117,7 @@ async def get_current_user(
             detail="Invalid token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    user = db.users.find_one({"id": user_id})
+    user = find_one(db, users, users.c.id == user_id)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

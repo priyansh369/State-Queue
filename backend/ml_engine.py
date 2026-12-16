@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import models
+from database import appointments, count, find_all, patients
 
 
 @dataclass
@@ -28,14 +29,14 @@ def _duration_minutes(appt: dict) -> float | None:
 
 
 def estimate_next_service_minutes(db, doctor_id: int) -> float:
-    completed = list(
-        db.appointments.find(
-            {
-                "doctor_id": doctor_id,
-                "status": models.StatusEnum.COMPLETED,
-                "completed_at": {"$ne": None},
-            }
-        ).sort("completed_at", -1).limit(30)
+    completed = find_all(
+        db,
+        appointments,
+        appointments.c.doctor_id == doctor_id,
+        appointments.c.status == models.StatusEnum.COMPLETED,
+        appointments.c.completed_at.is_not(None),
+        order_by=appointments.c.completed_at.desc(),
+        limit=30,
     )
     durations = [d for d in (_duration_minutes(a) for a in completed) if d is not None]
     if not durations:
@@ -44,23 +45,21 @@ def estimate_next_service_minutes(db, doctor_id: int) -> float:
 
 
 def _doctor_completed_today_count(db, doctor_id: int) -> int:
-    return db.appointments.count_documents(
-        {
-            "doctor_id": doctor_id,
-            "status": models.StatusEnum.COMPLETED,
-            "completed_at": {"$gte": _utc_today_start()},
-        }
+    return count(
+        db,
+        appointments,
+        appointments.c.doctor_id == doctor_id,
+        appointments.c.status == models.StatusEnum.COMPLETED,
+        appointments.c.completed_at >= _utc_today_start(),
     )
 
 
 def doctor_queue(db, doctor_id: int) -> list[dict]:
-    rows = list(
-        db.patients.find(
-            {
-                "doctor_id": doctor_id,
-                "status": models.StatusEnum.WAITING,
-            }
-        )
+    rows = find_all(
+        db,
+        patients,
+        patients.c.doctor_id == doctor_id,
+        patients.c.status == models.StatusEnum.WAITING,
     )
     return sorted(
         rows,

@@ -1,3 +1,4 @@
+import json
 import os
 import logging
 
@@ -6,8 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from db_migrate import ensure_schema
-from mongo import ping_database
+from auth_utils import decode_access_token
+from database import ensure_schema, ping_database
 from websocket_manager import manager
 from routers import auth, patient, doctor, reception, tokens
 
@@ -19,12 +20,18 @@ startup_state = {
     "db_error": None,
 }
 
-cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173, http://localhost:5175, http://localhost:5174 ,http://127.0.0.1:5173")
+cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 origins = [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
+# Any local dev server (Vite moves to 5174, 5175, ... when 5173 is busy).
+# Set CORS_ORIGIN_REGEX to an empty value to turn this off.
+cors_origin_regex = os.getenv(
+    "CORS_ORIGIN_REGEX", r"http://(localhost|127\.0\.0\.1)(:\d+)?"
+) or None
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins if origins else ["*"],
+    allow_origin_regex=cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -64,13 +71,24 @@ async def http_exception_handler(_: Request, exc: HTTPException):
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(_: Request, exc: RequestValidationError):
+    # Keep only JSON-safe fields: a validator's error carries the raw ValueError
+    # in "ctx", which JSONResponse cannot serialize (it crashed with a 500).
+    details = [
+        {
+            "loc": list(err.get("loc", ())),
+            "msg": str(err.get("msg", "")),
+            "type": str(err.get("type", "")),
+        }
+        for err in exc.errors()
+    ]
+    first = details[0]["msg"].removeprefix("Value error, ") if details else ""
     return JSONResponse(
         status_code=422,
         content={
             "error": {
-                "message": "Validation failed",
+                "message": first or "Validation failed",
                 "code": 422,
-                "details": exc.errors(),
+                "details": details,
             }
         },
     )
@@ -108,7 +126,7 @@ def database_health():
             status_code=503,
             content={
                 "status": "error",
-                "database": os.getenv("MONGODB_DB", "statq"),
+                "database": "postgresql",
                 "detail": str(exc),
             },
         )
@@ -116,10 +134,25 @@ def database_health():
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    # Anyone may connect (the public waiting screen needs updates). A logged-in
+    # client sends {"type": "auth", "token": "<jwt>"} to receive full event
+    # details it is allowed to see; anything else (e.g. "ping") is ignored.
     await manager.connect(websocket)
     try:
         while True:
-            # clients can send pings; we ignore payload and keep connection open
-            await websocket.receive_text()
+            text = await websocket.receive_text()
+            try:
+                message = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(message, dict) and message.get("type") == "auth":
+                claims = decode_access_token(str(message.get("token") or ""))
+                await manager.identify(
+                    websocket,
+                    user_id=(claims or {}).get("user_id"),
+                    role=(claims or {}).get("role"),
+                )
     except WebSocketDisconnect:
+        pass
+    finally:
         await manager.disconnect(websocket)

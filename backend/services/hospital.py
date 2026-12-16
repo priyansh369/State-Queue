@@ -2,8 +2,20 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from sqlalchemy import func, select
+
 import models, schemas
-from mongo import next_id, utcnow
+from database import (
+    LOCK_QUEUE_NUMBER,
+    appointments,
+    audit_logs,
+    count,
+    find_all,
+    insert_row,
+    lock_numbering,
+    patients,
+    utcnow,
+)
 
 
 def _utc_today_start() -> datetime:
@@ -54,6 +66,15 @@ def map_queue_patient(
     )
 
 
+def next_queue_number(db, doctor_id: int) -> int:
+    """Next queue number for a doctor. Takes the doctor's numbering lock first."""
+    lock_numbering(db, LOCK_QUEUE_NUMBER, doctor_id)
+    current = db.execute(
+        select(func.max(patients.c.queue_number)).where(patients.c.doctor_id == doctor_id)
+    ).scalar()
+    return int(current or 0) + 1
+
+
 def create_patient_with_queue(
     db,
     *,
@@ -66,102 +87,80 @@ def create_patient_with_queue(
     doctor_id: int,
     user_id: int | None = None,
 ) -> dict:
-    next_queue = (
-        db.patients.find_one({"doctor_id": doctor_id}, {"queue_number": 1}, sort=[("queue_number", -1)])
-        or {}
-    ).get("queue_number", 0) + 1
-    patient = {
-        "id": next_id("patients"),
-        "name": name,
-        "age": age,
-        "gender": gender,
-        "contact_number": contact_number,
-        "symptoms": symptoms,
-        "priority": priority,
-        "status": models.StatusEnum.WAITING,
-        "queue_number": next_queue,
-        "doctor_id": doctor_id,
-        "user_id": user_id,
-        "created_at": utcnow(),
-        "started_serving_at": None,
-        "completed_at": None,
-    }
-    db.patients.insert_one(patient)
-    return patient
+    return insert_row(
+        db,
+        patients,
+        {
+            "name": name,
+            "age": age,
+            "gender": gender,
+            "contact_number": contact_number,
+            "symptoms": symptoms,
+            "priority": priority,
+            "status": models.StatusEnum.WAITING,
+            "queue_number": next_queue_number(db, doctor_id),
+            "doctor_id": doctor_id,
+            "user_id": user_id,
+            "created_at": utcnow(),
+            "started_serving_at": None,
+            "completed_at": None,
+        },
+    )
 
 
 def create_appointment_for_patient(db, *, patient_id: int, doctor_id: int) -> dict:
-    appointment = {
-        "id": next_id("appointments"),
-        "patient_id": patient_id,
-        "doctor_id": doctor_id,
-        "appointment_date": utcnow(),
-        "status": models.StatusEnum.WAITING,
-        "created_at": utcnow(),
-        "started_at": None,
-        "completed_at": None,
-    }
-    db.appointments.insert_one(appointment)
-    return appointment
+    now = utcnow()
+    return insert_row(
+        db,
+        appointments,
+        {
+            "patient_id": patient_id,
+            "doctor_id": doctor_id,
+            "appointment_date": now,
+            "status": models.StatusEnum.WAITING,
+            "created_at": now,
+            "started_at": None,
+            "completed_at": None,
+        },
+    )
 
 
 def write_audit_log(db, *, user_id: int, action: str, patient_id: int | None = None) -> None:
-    db.audit_logs.insert_one(
-        {
-            "id": next_id("audit_logs"),
-            "user_id": user_id,
-            "action": action,
-            "patient_id": patient_id,
-            "timestamp": utcnow(),
-        }
+    insert_row(
+        db,
+        audit_logs,
+        {"user_id": user_id, "action": action, "patient_id": patient_id, "timestamp": utcnow()},
     )
 
 
 def dashboard_analytics(db, *, doctor_id: int | None = None) -> dict[str, float | int]:
     today_start = _utc_today_start()
-    base_filter = {}
-    if doctor_id is not None:
-        base_filter["doctor_id"] = doctor_id
+    base = [patients.c.doctor_id == doctor_id] if doctor_id is not None else []
+    today = [*base, patients.c.created_at >= today_start]
 
-    today_filter = dict(base_filter)
-    today_filter["created_at"] = {"$gte": today_start}
+    total_today = count(db, patients, *today)
+    emergency_today = count(db, patients, *today, patients.c.priority == models.PriorityEnum.EMERGENCY)
+    completed_today = count(db, patients, *today, patients.c.status == models.StatusEnum.COMPLETED)
 
-    total_today = db.patients.count_documents(today_filter)
-    emergency_today = db.patients.count_documents(
-        {**today_filter, "priority": models.PriorityEnum.EMERGENCY}
+    waiting_emergencies = find_all(
+        db,
+        patients,
+        *base,
+        patients.c.status == models.StatusEnum.WAITING,
+        patients.c.priority == models.PriorityEnum.EMERGENCY,
     )
-    completed_today = db.patients.count_documents(
-        {**today_filter, "status": models.StatusEnum.COMPLETED}
-    )
+    overdue_count = sum(1 for p in waiting_emergencies if escalation_required(p))
 
-    overdue = list(
-        db.patients.find(
-            {
-                **base_filter,
-                "status": models.StatusEnum.WAITING,
-                "priority": models.PriorityEnum.EMERGENCY,
-            }
+    # Average minutes from joining the queue to completion, for today's completed visits.
+    avg_seconds = db.execute(
+        select(func.avg(func.extract("epoch", patients.c.completed_at - patients.c.created_at))).where(
+            *today,
+            patients.c.status == models.StatusEnum.COMPLETED,
+            patients.c.completed_at.is_not(None),
+            patients.c.completed_at >= patients.c.created_at,
         )
-    )
-    overdue_count = sum(1 for p in overdue if escalation_required(p))
-
-    completed_rows = list(
-        db.patients.find(
-            {
-                **today_filter,
-                "status": models.StatusEnum.COMPLETED,
-                "completed_at": {"$ne": None},
-            },
-            {"created_at": 1, "completed_at": 1},
-        )
-    )
-    durations = []
-    for row in completed_rows:
-        created = row.get("created_at")
-        completed = row.get("completed_at")
-        if created and completed and completed >= created:
-            durations.append((completed - created).total_seconds() / 60)
-    avg_wait = int(round(sum(durations) / len(durations))) if durations else 0
+    ).scalar()
+    avg_wait = int(round(float(avg_seconds) / 60)) if avg_seconds is not None else 0
 
     emergency_percentage = round((emergency_today / total_today) * 100, 2) if total_today else 0.0
     completion_rate = round((completed_today / total_today) * 100, 2) if total_today else 0.0

@@ -10,3 +10,5 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: https://your-frontend-domain.vercel.app
+      - key: DATABASE_URL
+        sync: false  # set in the Render dashboard: your Postgres connection string
