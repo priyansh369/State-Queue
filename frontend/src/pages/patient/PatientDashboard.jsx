@@ -6,6 +6,7 @@ import StatCard from "../../components/common/StatCard";
 import Table from "../../components/common/Table";
 import { subscribeQueueUpdates } from "../../utils/realtime";
 import api from "../../utils/api";
+import { formatDateTime, formatStatus } from "../../utils/format";
 
 const REFRESH_INTERVAL = 30000;
 
@@ -158,7 +159,7 @@ export default function PatientDashboard({ showBooking }) {
         {isRefreshing ? <LoadingSpinner label="Refreshing..." /> : null}
       </div>
       <div className="grid-2">
-        <div>
+        <div className="stat-grid">
           <StatCard label="Queue Number" value={currentStatus ? currentStatus.queue_number : "-"} />
           <StatCard label="Status" value={currentStatus ? currentStatus.status : "-"} />
           <StatCard
@@ -247,14 +248,14 @@ export default function PatientDashboard({ showBooking }) {
           rowKey="id"
           columns={[
             { key: "id", title: "ID", dataIndex: "id" },
-            { key: "date", title: "Date", dataIndex: "appointment_date" },
+            { key: "date", title: "Date", dataIndex: "appointment_date", render: formatDateTime },
             {
               key: "status",
               title: "Status",
               dataIndex: "status",
               render: (value) => (
                 <span className={`status-pill status-${String(value || "").toLowerCase()}`}>
-                  {value}
+                  {formatStatus(value)}
                 </span>
               ),
             },

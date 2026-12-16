@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Select, TextInput } from "../../components/common/FormControls";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import StatCard from "../../components/common/StatCard";
 import Table from "../../components/common/Table";
 import api from "../../utils/api";
+import { formatDateTime } from "../../utils/format";
+import { subscribeQueueUpdates } from "../../utils/realtime";
+import PasswordResetCodeCard from "./PasswordResetCodeCard";
 
 export default function ReceptionDashboard() {
   const [stats, setStats] = useState(null);
@@ -28,7 +31,6 @@ export default function ReceptionDashboard() {
   const [clockMs, setClockMs] = useState(Date.now());
   const [queueSyncedAtMs, setQueueSyncedAtMs] = useState(Date.now());
   const filterDoctorIdRef = useRef("");
-  const reconnectRef = useRef(null);
 
   const formatWait = (seconds, minutesFallback = 0) => {
     const base = Number.isFinite(Number(seconds))
@@ -113,40 +115,21 @@ export default function ReceptionDashboard() {
       }
     })();
 
-    let socket = null;
-    let closedByUser = false;
-    const connect = () => {
-      const wsUrl = import.meta.env.VITE_WS_URL || "ws://127.0.0.1:8000/ws";
-      socket = new WebSocket(wsUrl);
-      socket.onmessage = (evt) => {
-        try {
-          const message = JSON.parse(evt.data);
-          if (message?.type !== "appointment_update" && message?.type !== "queue_update") return;
-          const payload = message?.data;
-          if (
-            payload?.doctor_id &&
-            filterDoctorIdRef.current &&
-            Number(filterDoctorIdRef.current) !== Number(payload.doctor_id)
-          ) {
-            return;
-          }
-          loadAll({ background: true });
-        } catch {
-          // ignore bad payloads
-        }
-      };
-      socket.onclose = () => {
-        if (closedByUser) return;
-        reconnectRef.current = setTimeout(connect, 3000);
-      };
-    };
-
-    connect();
-    return () => {
-      closedByUser = true;
-      if (reconnectRef.current) clearTimeout(reconnectRef.current);
-      if (socket && socket.readyState < 2) socket.close();
-    };
+    const unsubscribe = subscribeQueueUpdates((message) => {
+      if (message?.type !== "appointment_update" && message?.type !== "queue_update") return;
+      const payload = message?.data;
+      const filterId = Number(filterDoctorIdRef.current);
+      if (
+        payload?.doctor_id &&
+        filterId &&
+        filterId !== Number(payload.doctor_id) &&
+        filterId !== Number(payload.previous_doctor_id)
+      ) {
+        return;
+      }
+      loadAll({ background: true });
+    });
+    return () => unsubscribe();
   }, [loadAll]);
 
   useEffect(() => {
@@ -293,13 +276,17 @@ export default function ReceptionDashboard() {
 
         <div className="card">
           <h3>Analytics</h3>
-          <BarChart width={380} height={220} data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" />
-            <YAxis allowDecimals={false} />
-            <Tooltip />
-            <Bar dataKey="value" fill="#3182ce" />
-          </BarChart>
+          <div className="chart-box">
+            <ResponsiveContainer width="100%" height={230}>
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#e6eeeb" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: "#64756f", fontSize: 12 }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#64756f", fontSize: 12 }} />
+                <Tooltip cursor={{ fill: "rgba(13, 148, 136, 0.06)" }} contentStyle={{ borderRadius: 10, border: "1px solid #e3ebe8" }} />
+                <Bar dataKey="value" fill="#0d9488" radius={[6, 6, 0, 0]} maxBarSize={44} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
 
@@ -372,6 +359,8 @@ export default function ReceptionDashboard() {
         />
       </div>
 
+      <PasswordResetCodeCard onIssued={() => loadAuditLogs().catch(() => {})} />
+
       <div className="card mt-lg">
         <h3>Audit Logs</h3>
         <Table
@@ -381,7 +370,7 @@ export default function ReceptionDashboard() {
             { key: "user_id", title: "User ID", dataIndex: "user_id" },
             { key: "action", title: "Action", dataIndex: "action" },
             { key: "patient_id", title: "Patient ID", dataIndex: "patient_id" },
-            { key: "timestamp", title: "Timestamp", dataIndex: "timestamp" },
+            { key: "timestamp", title: "Time", dataIndex: "timestamp", render: formatDateTime },
           ]}
           data={auditLogs}
         />

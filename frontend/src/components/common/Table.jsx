@@ -1,5 +1,6 @@
 export default function Table({ columns, data, rowKey, className = "" }) {
   return (
+    <div className="table-wrap">
     <table className={`table ${className}`.trim()}>
       <thead>
         <tr>
@@ -23,8 +24,14 @@ export default function Table({ columns, data, rowKey, className = "" }) {
             ))}
           </tr>
         ))}
+        {!data.length ? (
+          <tr className="table-empty-row">
+            <td colSpan={columns.length}>Nothing here yet.</td>
+          </tr>
+        ) : null}
       </tbody>
     </table>
+    </div>
   );
 }
 

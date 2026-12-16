@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Modal from "../../components/common/Modal";
 import StatCard from "../../components/common/StatCard";
 import Table from "../../components/common/Table";
 import { useAuth } from "../../state/AuthContext";
 import api from "../../utils/api";
+import { subscribeQueueUpdates } from "../../utils/realtime";
+import Icon from "../../components/common/Icon";
 
 export default function DoctorDashboard() {
   const { user } = useAuth();
@@ -31,7 +33,6 @@ export default function DoctorDashboard() {
     return `${mm}:${String(ss).padStart(2, "0")}`;
   };
 
-  const reconnectRef = useRef(null);
 
   const loadAll = useCallback(async ({ background = false } = {}) => {
     if (background) setIsRefreshing(true);
@@ -64,37 +65,19 @@ export default function DoctorDashboard() {
   }, []);
 
   useEffect(() => {
-    let socket = null;
-    let closedByUser = false;
-
-    const connect = () => {
-      const wsUrl = import.meta.env.VITE_WS_URL || "ws://127.0.0.1:8000/ws";
-      socket = new WebSocket(wsUrl);
-      socket.onmessage = (evt) => {
-        try {
-          const message = JSON.parse(evt.data);
-          if (message?.type !== "appointment_update" && message?.type !== "queue_update") return;
-          const payload = message?.data;
-          if (!payload) return;
-          if (payload.doctor_id && Number(payload.doctor_id) !== Number(user?.id)) return;
-          loadAll({ background: true });
-        } catch {
-          // ignore bad payloads
-        }
-      };
-      socket.onclose = () => {
-        if (closedByUser) return;
-        reconnectRef.current = setTimeout(connect, 3000);
-      };
-    };
-
-    connect();
-
-    return () => {
-      closedByUser = true;
-      if (reconnectRef.current) clearTimeout(reconnectRef.current);
-      if (socket && socket.readyState < 2) socket.close();
-    };
+    const unsubscribe = subscribeQueueUpdates((message) => {
+      if (message?.type !== "appointment_update" && message?.type !== "queue_update") return;
+      const payload = message?.data;
+      if (!payload) return;
+      const myId = Number(user?.id);
+      const affectsMe =
+        !payload.doctor_id ||
+        Number(payload.doctor_id) === myId ||
+        Number(payload.previous_doctor_id) === myId;
+      if (!affectsMe) return;
+      loadAll({ background: true });
+    });
+    return () => unsubscribe();
   }, [loadAll, user?.id]);
 
   const startServing = async (id) => {
@@ -153,7 +136,7 @@ export default function DoctorDashboard() {
       <div className="row-between">
         <h2>Doctor Dashboard</h2>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <span className={isAvailable ? "pill" : "pill pill-danger"}>
+          <span className={isAvailable ? "pill pill-success" : "pill pill-danger"}>
             {isAvailable ? "Available" : "Unavailable"}
           </span>
           <button className="secondary-btn" onClick={toggleAvailability} disabled={isUpdatingAvailability}>
@@ -168,8 +151,9 @@ export default function DoctorDashboard() {
       </div>
 
       {stats?.overdue_emergencies > 0 ? (
-        <div className="alert-banner">
-          Emergency Alert: {stats.overdue_emergencies} emergency patient(s) waiting over 10 minutes
+        <div className="alert-banner" role="alert">
+          <Icon name="alert" size={18} />
+          Emergency alert: {stats.overdue_emergencies} emergency patient(s) waiting over 10 minutes
         </div>
       ) : null}
 
@@ -217,13 +201,17 @@ export default function DoctorDashboard() {
 
         <div className="card">
           <h3>Analytics</h3>
-          <BarChart width={380} height={220} data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" />
-            <YAxis allowDecimals={false} />
-            <Tooltip />
-            <Bar dataKey="value" fill="#3182ce" />
-          </BarChart>
+          <div className="chart-box">
+            <ResponsiveContainer width="100%" height={230}>
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#e6eeeb" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: "#64756f", fontSize: 12 }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#64756f", fontSize: 12 }} />
+                <Tooltip cursor={{ fill: "rgba(13, 148, 136, 0.06)" }} contentStyle={{ borderRadius: 10, border: "1px solid #e3ebe8" }} />
+                <Bar dataKey="value" fill="#0d9488" radius={[6, 6, 0, 0]} maxBarSize={44} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
 

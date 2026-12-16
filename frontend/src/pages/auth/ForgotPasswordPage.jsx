@@ -1,37 +1,40 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Link, useNavigate } from "react-router-dom";
+import AuthLayout, {
+  AuthField,
+  PasswordInput,
+  PasswordRules,
+  SubmitButton,
+  passwordMeetsRules,
+} from "../../components/auth/AuthLayout";
+import Icon from "../../components/common/Icon";
 import api from "../../utils/api";
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [done, setDone] = useState(false);
 
-  const onSubmit = async (e) => {
-    e.preventDefault();
-
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    if (!passwordMeetsRules(password)) {
+      toast.error("Password doesn't meet all the requirements yet");
+      return;
+    }
     if (password !== confirmPassword) {
       toast.error("Passwords do not match");
       return;
     }
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters");
-      return;
-    }
-
     try {
       setLoading(true);
-      await api.post("/auth/reset-password", {
-        email,
-        new_password: password,
-      });
-      setSubmitted(true);
-      toast.success("Password reset. You can sign in now.");
+      await api.post("/auth/reset-password", { email, code: code.trim(), new_password: password });
+      setDone(true);
+      toast.success("Password reset");
     } catch (error) {
       toast.error(error?.response?.data?.error?.message || "Failed to reset password");
     } finally {
@@ -39,116 +42,82 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  if (submitted) {
+  if (done) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md">
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-600 text-white font-bold">
-              ✓
-            </div>
-            <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
-              Password reset
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">You can now sign in with the new password.</p>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur rounded-2xl shadow-xl shadow-slate-900/5 border border-slate-200 p-6 sm:p-8">
-            <button
-              type="button"
-              onClick={() => navigate("/login")}
-              className="w-full rounded-xl bg-blue-600 text-white py-2.5 font-semibold shadow hover:bg-blue-700 transition"
-            >
-              Back to login
-            </button>
-          </div>
+      <AuthLayout title="Password updated" subtitle="You can now sign in with your new password.">
+        <div className="auth-success">
+          <span className="auth-success-icon">
+            <Icon name="check" size={26} strokeWidth={2.4} />
+          </span>
         </div>
-      </div>
+        <button type="button" className="auth-submit" onClick={() => navigate("/login")}>
+          Back to sign in <Icon name="arrowRight" size={16} />
+        </button>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-600 text-white font-bold">
-            🔑
-          </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
-            Reset password
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">Enter your email and a new password.</p>
-        </div>
+    <AuthLayout
+      title="Reset your password"
+      subtitle="We don't send emails. Ask the hospital reception desk for a one-time reset code, then enter it below."
+      footer={
+        <Link to="/login" className="auth-back">
+          <Icon name="arrowLeft" size={15} /> Back to sign in
+        </Link>
+      }
+    >
+      <form onSubmit={onSubmit} className="auth-form">
+        <AuthField label="Email">
+          <input
+            className="auth-input"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@clinic.com"
+            autoComplete="email"
+            required
+          />
+        </AuthField>
 
-        <div className="bg-white/80 backdrop-blur rounded-2xl shadow-xl shadow-slate-900/5 border border-slate-200 p-6 sm:p-8">
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Email</label>
-              <input
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="your@hospital.com"
-                required
-              />
-            </div>
+        <AuthField label="Reset code" hint="8 characters from reception · expires 15 minutes after it's issued">
+          <input
+            className="auth-input auth-input-code"
+            type="text"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="ABCD2345"
+            autoComplete="one-time-code"
+            maxLength={12}
+            required
+          />
+        </AuthField>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700">New password</label>
-              <div className="relative mt-1">
-                <input
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 pr-12 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min 8 chars with upper/lower/number/symbol"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? "👁️‍🗨️" : "👁️"}
-                </button>
-              </div>
-            </div>
+        <AuthField label="New password">
+          <PasswordInput
+            value={password}
+            onChange={setPassword}
+            placeholder="Create a strong password"
+            autoComplete="new-password"
+            required
+          />
+        </AuthField>
+        <PasswordRules value={password} />
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Confirm new password</label>
-              <input
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
-                type={showPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                required
-              />
-            </div>
+        <AuthField label="Confirm new password">
+          <PasswordInput
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            placeholder="Re-enter new password"
+            autoComplete="new-password"
+            required
+          />
+        </AuthField>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-blue-600 text-white py-2.5 font-semibold shadow hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
-            >
-              {loading ? "Resetting..." : "Reset password"}
-            </button>
-          </form>
-
-          <div className="mt-5 text-center text-sm text-slate-600">
-            Remember your password?{" "}
-            <button
-              type="button"
-              className="font-semibold text-blue-700 hover:text-blue-800"
-              onClick={() => navigate("/login")}
-            >
-              Sign in
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+        <SubmitButton loading={loading} loadingText="Resetting…">
+          Reset password
+        </SubmitButton>
+      </form>
+    </AuthLayout>
   );
 }

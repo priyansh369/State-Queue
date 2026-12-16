@@ -4,6 +4,7 @@ import { Select } from "../../components/common/FormControls";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Table from "../../components/common/Table";
 import api from "../../utils/api";
+import { formatDateTime, formatStatus } from "../../utils/format";
 
 const REFRESH_MS = 5000;
 
@@ -169,9 +170,11 @@ export default function TokensPage() {
               key: "status",
               title: "Status",
               dataIndex: "status",
-              render: (value) => <span className={`status-pill status-${String(value || "").toLowerCase()}`}>{value}</span>,
+              render: (value) => (
+                <span className={`status-pill status-${String(value || "").toLowerCase()}`}>{formatStatus(value)}</span>
+              ),
             },
-            { key: "created_at", title: "Created At", dataIndex: "created_at" },
+            { key: "created_at", title: "Created", dataIndex: "created_at", render: formatDateTime },
             {
               key: "actions",
               title: "Actions",

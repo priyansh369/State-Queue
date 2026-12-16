@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Icon from "./Icon";
 
 export function TextInput({ label, value, onChange, type = "text", ...rest }) {
   const [show, setShow] = useState(false);
@@ -19,8 +20,9 @@ export function TextInput({ label, value, onChange, type = "text", ...rest }) {
             type="button"
             className="show-hide-btn"
             onClick={() => setShow((prev) => !prev)}
+            aria-label={show ? "Hide password" : "Show password"}
           >
-            {show ? "Hide" : "Show"}
+            <Icon name={show ? "eyeOff" : "eye"} size={17} />
           </button>
         )}
       </div>

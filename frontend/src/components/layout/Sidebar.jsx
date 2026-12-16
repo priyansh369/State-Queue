@@ -1,72 +1,70 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
+import Icon, { BrandMark } from "../common/Icon";
 
-function SidebarIcon({ name }) {
-  const iconMap = {
-    queue: "M4 6h16M4 12h16M4 18h16",
-    dashboard: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v11h-7zM4 13h7v8H4z",
-    book: "M6 4h12a2 2 0 0 1 2 2v14l-4-2-4 2-4-2-4 2V6a2 2 0 0 1 2-2z",
-    doctor: "M12 3v18M3 12h18",
-    token: "M5 7h14M5 12h14M5 17h10",
-    screen: "M3 5h18v12H3zM8 19h8",
-    logout: "M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 16l5-4-5-4M19 12H9",
-  };
-  const d = iconMap[name] || iconMap.dashboard;
+function iconFor(label) {
+  const l = String(label || "").toLowerCase();
+  if (l.includes("token")) return "token";
+  if (l.includes("waiting")) return "screen";
+  if (l.includes("queue")) return "queue";
+  if (l.includes("book")) return "book";
+  return "dashboard";
+}
 
-  return (
-    <svg className="sidebar-link-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d={d} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+const ROLE_LABEL = { patient: "Patient", doctor: "Doctor", receptionist: "Reception", admin: "Admin" };
+
+export function initials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] || "?").concat(parts.length > 1 ? parts[parts.length - 1][0] : "").toUpperCase();
 }
 
 export default function Sidebar({ links, open, onClose }) {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
-
-  const getIcon = (link) => {
-    const label = String(link.label || "").toLowerCase();
-    if (label.includes("token")) return "token";
-    if (label.includes("waiting")) return "screen";
-    if (label.includes("queue")) return "queue";
-    if (label.includes("book")) return "book";
-    if (label.includes("doctor")) return "doctor";
-    return "dashboard";
-  };
+  const { user, logout } = useAuth();
 
   return (
     <>
       {open && <button className="sidebar-overlay" onClick={onClose} aria-label="Close menu" />}
       <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
-        <div className="sidebar-header">Smart Hospital</div>
+        <div className="sidebar-brand">
+          <BrandMark size={32} />
+          <span>State Queue</span>
+        </div>
+
+        <div className="sidebar-section">Workspace</div>
         <nav className="sidebar-nav">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
+              end
               onClick={onClose}
               className={({ isActive }) => "sidebar-link" + (isActive ? " sidebar-link-active" : "")}
             >
-              <span className="sidebar-link-content">
-                <SidebarIcon name={getIcon(link)} />
-                <span>{link.label}</span>
-              </span>
+              <Icon name={iconFor(link.label)} size={18} />
+              <span>{link.label}</span>
             </NavLink>
           ))}
         </nav>
-        <button className="sidebar-logout" onClick={handleLogout}>
-          <span className="sidebar-link-content">
-            <SidebarIcon name="logout" />
-            <span>Logout</span>
-          </span>
-        </button>
+
+        {user ? (
+          <div className="sidebar-user">
+            <span className="avatar">{initials(user.name)}</span>
+            <div className="sidebar-user-text">
+              <span className="sidebar-user-name">{user.name || "Signed in"}</span>
+              <span className="sidebar-user-role">{ROLE_LABEL[user.role] || user.role}</span>
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => logout()}
+              aria-label="Log out"
+              title="Log out"
+            >
+              <Icon name="logout" size={18} />
+            </button>
+          </div>
+        ) : null}
       </aside>
     </>
   );
 }
-

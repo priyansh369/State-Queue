@@ -1,3 +1,15 @@
+function storedToken() {
+  try {
+    return JSON.parse(localStorage.getItem("smarthospital_auth") || "null")?.token || null;
+  } catch {
+    return null;
+  }
+}
+
+// Anyone can listen (the public waiting screen does). Logged-in users identify
+// themselves right after connecting so the server can include the patient
+// details they are allowed to see. The token is sent as a message, not in the
+// URL, so it doesn't end up in server logs.
 export function subscribeQueueUpdates(onEvent) {
   let ws = null;
   let stopped = false;
@@ -21,6 +33,8 @@ export function subscribeQueueUpdates(onEvent) {
     ws.onopen = () => {
       retry = 0;
       clearTimers();
+      const token = storedToken();
+      if (token) ws.send(JSON.stringify({ type: "auth", token }));
       pingTimer = setInterval(() => {
         try {
           ws?.send("ping");
