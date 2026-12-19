@@ -10,6 +10,7 @@ import { useAuth } from "../../state/AuthContext";
 import api from "../../utils/api";
 import { subscribeQueueUpdates } from "../../utils/realtime";
 import Icon from "../../components/common/Icon";
+import VisitNotesModal from "../../components/visits/VisitNotesModal";
 
 export default function DoctorDashboard() {
   const { user } = useAuth();
@@ -23,6 +24,9 @@ export default function DoctorDashboard() {
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
   const [clockMs, setClockMs] = useState(Date.now());
   const [queueSyncedAtMs, setQueueSyncedAtMs] = useState(Date.now());
+  const [seenToday, setSeenToday] = useState([]);
+  const [notesFor, setNotesFor] = useState(null);
+  const closeNotes = useCallback(() => setNotesFor(null), []);
 
   const formatWait = (seconds, minutesFallback = 0) => {
     const base = Number.isFinite(Number(seconds))
@@ -40,11 +44,13 @@ export default function DoctorDashboard() {
     if (background) setIsRefreshing(true);
     else setIsLoading(true);
     try {
-      const [statsRes, queueRes, availabilityRes] = await Promise.all([
+      const [statsRes, queueRes, availabilityRes, seenRes] = await Promise.all([
         api.get("/doctor/dashboard/stats"),
         api.get("/doctor/queue"),
         api.get("/doctor/availability"),
+        api.get("/visits/today"),
       ]);
+      setSeenToday(seenRes.data);
       setStats(statsRes.data);
       setQueue(queueRes.data);
       setQueueSyncedAtMs(Date.now());
@@ -197,12 +203,15 @@ export default function DoctorDashboard() {
                   </div>
                 </div>
               </div>
-              <div style={{ marginLeft: "auto" }}>
+              <div className="token-now-actions">
                 <button className="primary-btn" onClick={() => startServing(nowServing.id)}>
                   Start
-                </button>{" "}
+                </button>
                 <button className="danger-btn" onClick={() => markCompleted(nowServing.id)}>
                   Complete
+                </button>
+                <button className="secondary-btn" onClick={() => setNotesFor(nowServing.id)}>
+                  <Icon name="clipboard" size={16} /> Notes
                 </button>
               </div>
             </div>
@@ -276,6 +285,45 @@ export default function DoctorDashboard() {
         />
       </div>
 
+      <div className="card mt-lg">
+        <div className="row-between">
+          <h3>Seen today</h3>
+          <span className="visit-hint">{seenToday.length} patient{seenToday.length === 1 ? "" : "s"}</span>
+        </div>
+        {seenToday.length ? (
+          <ul className="seen-list">
+            {seenToday.map((visit) => (
+              <li key={visit.id}>
+                <div className="seen-main">
+                  <strong>{visit.patient_name}</strong>
+                  <span className="seen-time">
+                    {visit.completed_at
+                      ? new Date(`${visit.completed_at}Z`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+                      : ""}
+                  </span>
+                </div>
+                <div className="seen-note">
+                  {visit.note?.diagnosis ? (
+                    visit.note.diagnosis
+                  ) : visit.note ? (
+                    <span className="visit-hint">Notes written</span>
+                  ) : (
+                    <span className="pill pill-warning">No notes yet</span>
+                  )}
+                </div>
+                <button className="secondary-btn" onClick={() => setNotesFor(visit.id)}>
+                  {visit.note ? "View notes" : "Write notes"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="visit-hint">Patients you finish today will appear here, so you can write their notes afterwards.</p>
+        )}
+      </div>
+
+      <VisitNotesModal visitId={notesFor} onClose={closeNotes} onSaved={() => loadAll({ background: true })} />
+
       <Modal open={!!selected} title={selected ? `Patient #${selected.id}` : ""} onClose={() => setSelected(null)}>
         {selected ? (
           <>
@@ -299,6 +347,15 @@ export default function DoctorDashboard() {
             </button>{" "}
             <button className="danger-btn" onClick={() => markCompleted(selected.id)}>
               Mark Completed
+            </button>{" "}
+            <button
+              className="secondary-btn"
+              onClick={() => {
+                setNotesFor(selected.id);
+                setSelected(null);
+              }}
+            >
+              Notes and history
             </button>
           </>
         ) : null}

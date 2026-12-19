@@ -12,7 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from auth_utils import resolve_socket_identity
 from database import ensure_schema, ping_database
 from websocket_manager import manager
-from routers import admin, auth, patient, doctor, reception, schedule, tokens
+from routers import admin, auth, patient, doctor, reception, schedule, tokens, visits
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +46,7 @@ app.include_router(reception.router)
 app.include_router(tokens.router)
 app.include_router(admin.router)
 app.include_router(schedule.router)
+app.include_router(visits.router)
 
 
 @app.on_event("startup")

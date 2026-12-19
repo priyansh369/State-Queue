@@ -3203,3 +3203,386 @@ body.qb-body {
 .pill.booking-pill {
   text-transform: none;
 }
+
+/* ------------------------------------------------------------------
+   Visit notes and history
+   ------------------------------------------------------------------ */
+.pill.pill-warning {
+  background: var(--warning-100);
+  color: var(--warning-700);
+  border-color: transparent;
+}
+
+.visit-hint {
+  font-size: 0.8rem;
+  color: var(--ink-500);
+  font-weight: 500;
+}
+
+.visit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.visit-card {
+  background: var(--surface-0);
+  border: 1px solid var(--border-200);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-xs);
+}
+
+.visit-card.is-compact {
+  padding: var(--space-3) var(--space-4);
+  box-shadow: none;
+  background: var(--surface-50);
+}
+
+.visit-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.visit-card-date {
+  font-weight: 700;
+  color: var(--ink-900);
+}
+
+.visit-card-doctor {
+  font-size: 0.85rem;
+  color: var(--ink-500);
+  margin-top: 2px;
+}
+
+.visit-card-tags {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.pill.visit-status {
+  text-transform: none;
+}
+
+.pill.visit-status-completed {
+  background: var(--success-100);
+  color: var(--success-700);
+}
+
+.pill.visit-status-waiting {
+  background: var(--info-100);
+  color: var(--info-700);
+}
+
+.pill.visit-status-cancelled {
+  background: var(--surface-100);
+  color: var(--ink-500);
+}
+
+.visit-print {
+  width: 32px;
+  height: 32px;
+}
+
+.visit-fields {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.visit-fields dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+  margin-bottom: 2px;
+}
+
+.visit-fields dd {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-900);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.visit-diagnosis {
+  font-weight: 700;
+}
+
+.visit-multiline {
+  white-space: pre-line;
+}
+
+.visit-private {
+  border-left: 3px solid var(--warning-100);
+  padding-left: var(--space-3);
+}
+
+.visit-empty {
+  margin: var(--space-3) 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-500);
+}
+
+.follow-up-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  color: var(--brand-800);
+  font-size: 0.9rem;
+}
+
+.follow-up-banner .secondary-btn {
+  margin-left: auto;
+}
+
+/* Doctor's notes modal */
+.visit-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.visit-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-50);
+  border: 1px solid var(--border-200);
+  border-radius: var(--radius-lg);
+  font-size: 0.9rem;
+}
+
+.visit-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.visit-summary-wide {
+  grid-column: 1 / -1;
+}
+
+.visit-summary-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.visit-form .form-group {
+  margin-bottom: var(--space-3);
+}
+
+.visit-form .form-group textarea {
+  min-height: 0;
+}
+
+.visit-form .form-group label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.visit-form .visit-hint {
+  font-weight: 500;
+}
+
+.visit-private-field textarea {
+  background: #fffdf5;
+}
+
+.visit-follow-up {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.visit-follow-up input[type="date"] {
+  width: 180px;
+}
+
+.chip-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-300);
+  background: var(--surface-0);
+  color: var(--ink-700);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  border-color: var(--brand-500);
+  color: var(--brand-700);
+}
+
+.visit-form-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.visit-history h4 {
+  margin: 0 0 var(--space-3);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-900);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.visit-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-100);
+  color: var(--ink-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Doctor dashboard: seen today */
+.seen-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.seen-list li {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-200);
+}
+
+.seen-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.seen-time {
+  font-size: 0.8rem;
+  color: var(--ink-500);
+}
+
+.seen-note {
+  font-size: 0.9rem;
+  color: var(--ink-700);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .visit-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .visit-card {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .visit-card-head {
+    flex-direction: column;
+  }
+
+  .visit-card-tags {
+    justify-content: flex-start;
+  }
+
+  .visit-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .seen-list li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .seen-note {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+
+  .follow-up-banner {
+    flex-wrap: wrap;
+  }
+}
+
+/* Print one visit from "My visits" */
+@media print {
+  body.printing-visit * {
+    visibility: hidden;
+  }
+
+  body.printing-visit .print-target,
+  body.printing-visit .print-target * {
+    visibility: visible;
+  }
+
+  body.printing-visit .print-target {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    border: none;
+    box-shadow: none;
+  }
+
+  body.printing-visit .print-target .visit-print {
+    display: none;
+  }
+}
+
+/* Now serving: Start / Complete / Notes drop below the name when the card is narrow */
+.token-now {
+  flex-wrap: wrap;
+}
+
+.token-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.token-now .secondary-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.token-now .secondary-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}

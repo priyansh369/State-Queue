@@ -10,6 +10,7 @@ function iconFor(label) {
   if (l.includes("book")) return "book";
   if (l.includes("profile")) return "user";
   if (l.includes("hours")) return "clock";
+  if (l.includes("visits")) return "clipboard";
   if (l.includes("staff")) return "shield";
   return "dashboard";
 }

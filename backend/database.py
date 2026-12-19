@@ -223,6 +223,23 @@ doctor_leave = Table(
     UniqueConstraint("doctor_id", "day", name="doctor_leave_doctor_day_key"),
 )
 
+# The doctor's record of one visit (one patients row). Everything except
+# private_notes is shared with the patient.
+visit_notes = Table(
+    "visit_notes",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("patient_id", Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, unique=True),
+    Column("doctor_id", Integer, ForeignKey("users.id"), nullable=False),
+    Column("diagnosis", String(200)),
+    Column("prescription", Text),
+    Column("advice", Text),
+    Column("follow_up_date", Date),
+    Column("private_notes", Text),
+    Column("created_at", DateTime, nullable=False),
+    Column("updated_at", DateTime, nullable=False),
+)
+
 # Columns added after the first release. create_all() only creates missing
 # tables, so existing databases get these through idempotent ALTERs.
 _UPGRADES = (

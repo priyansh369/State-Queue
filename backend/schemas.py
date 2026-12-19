@@ -435,3 +435,68 @@ class AdminUserOut(BaseModel):
     is_available: bool
     created_at: datetime
     locked_until: Optional[datetime] = None
+
+
+def _clean_block(value: Optional[str]) -> Optional[str]:
+    """Trim a free-text field, keep its line breaks, and store blanks as None."""
+    if value is None:
+        return None
+    lines = [line.rstrip() for line in value.strip().splitlines()]
+    cleaned = "\n".join(lines).strip()
+    return cleaned or None
+
+
+class VisitNoteIn(BaseModel):
+    diagnosis: Optional[str] = Field(default=None, max_length=200)
+    prescription: Optional[str] = Field(default=None, max_length=4000)
+    advice: Optional[str] = Field(default=None, max_length=2000)
+    follow_up_date: Optional[date] = None
+    private_notes: Optional[str] = Field(default=None, max_length=4000)
+
+    @field_validator("diagnosis")
+    @classmethod
+    def clean_line(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return " ".join(value.split()) or None
+
+    @field_validator("prescription", "advice", "private_notes")
+    @classmethod
+    def clean_blocks(cls, value: Optional[str]) -> Optional[str]:
+        return _clean_block(value)
+
+
+class VisitNoteOut(BaseModel):
+    diagnosis: Optional[str] = None
+    prescription: Optional[str] = None
+    advice: Optional[str] = None
+    follow_up_date: Optional[date] = None
+    # Only sent to the doctor who wrote it.
+    private_notes: Optional[str] = None
+    written_by: Optional[str] = None
+    updated_at: Optional[datetime] = None
+
+
+class VisitSummary(BaseModel):
+    """One visit in a history list."""
+
+    id: int
+    visit_date: datetime
+    status: str
+    doctor_id: int
+    doctor_name: str
+    patient_name: str
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    symptoms: str
+    priority: str
+    completed_at: Optional[datetime] = None
+    note: Optional[VisitNoteOut] = None
+    can_edit_note: bool = False
+
+
+class VisitDetail(BaseModel):
+    """A visit plus the same person's other visits, for the doctor's notes screen."""
+
+    visit: VisitSummary
+    history: list[VisitSummary]
