@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ThemeSwitch from "../common/ThemeSwitch";
 import Icon, { BrandMark } from "../common/Icon";
 
 const FEATURES = [
@@ -64,6 +65,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
       </aside>
 
       <main className="auth-main">
+        <ThemeSwitch compact className="auth-theme-switch" />
         <div className="auth-panel">
           <div className="auth-brand auth-brand-mobile">
             <BrandMark size={34} />

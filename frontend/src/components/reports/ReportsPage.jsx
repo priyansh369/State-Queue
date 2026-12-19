@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import api from "../../utils/api";
+import { useThemeColors } from "../../utils/theme";
 import Icon from "../common/Icon";
 import LoadingSpinner from "../common/LoadingSpinner";
 import StatCard from "../common/StatCard";
 
-const BAR = "#0d9488"; // brand teal: every chart here has one series
-const AXIS_INK = "#64756f";
-const GRID = "#e6eeeb";
+// Every chart here has one series, drawn in the theme's chart colour.
+const CHART_TOKENS = ["chart-grid", "chart-axis", "chart-bar", "chart-cursor"];
 
 function iso(date) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -107,6 +107,10 @@ async function download(path, params, fallbackName) {
 
 // Reports for admins and reception (all doctors) or one doctor (their own).
 export default function ReportsPage({ canPickDoctor = true, title = "Reports" }) {
+  const chart = useThemeColors(CHART_TOKENS);
+  const BAR = chart["chart-bar"];
+  const AXIS_INK = chart["chart-axis"];
+  const GRID = chart["chart-grid"];
   const [preset, setPreset] = useState("7d");
   const [range, setRange] = useState(() => PRESETS[1].range());
   const [doctorId, setDoctorId] = useState("");
@@ -263,7 +267,7 @@ export default function ReportsPage({ canPickDoctor = true, title = "Reports" })
                           minTickGap={16}
                         />
                         <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: AXIS_INK, fontSize: 12 }} />
-                        <Tooltip cursor={{ fill: "rgba(13, 148, 136, 0.06)" }} content={<ChartTooltip title={(row) => dayLabel(row.date, true)} />} />
+                        <Tooltip cursor={{ fill: chart["chart-cursor"] }} content={<ChartTooltip title={(row) => dayLabel(row.date, true)} />} />
                         <Bar dataKey="visits" fill={BAR} isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={36} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -293,7 +297,7 @@ export default function ReportsPage({ canPickDoctor = true, title = "Reports" })
                         <XAxis dataKey="hour" tickFormatter={hourLabel} tickLine={false} axisLine={{ stroke: GRID }} tick={{ fill: AXIS_INK, fontSize: 12 }} minTickGap={8} />
                         <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: AXIS_INK, fontSize: 12 }} />
                         <Tooltip
-                          cursor={{ fill: "rgba(13, 148, 136, 0.06)" }}
+                          cursor={{ fill: chart["chart-cursor"] }}
                           content={<ChartTooltip title={(row) => `${hourLabel(row.hour)}–${hourLabel((row.hour + 1) % 24)}`} />}
                         />
                         <Bar dataKey="visits" fill={BAR} isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={28} />

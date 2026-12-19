@@ -6,6 +6,7 @@ import App from "./App";
 import { AuthProvider } from "./state/AuthContext";
 import { NotificationProvider } from "./state/NotificationContext";
 import "./styles.css";
+import "./utils/theme";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -17,9 +18,10 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             toastOptions={{
               style: {
                 borderRadius: "12px",
-                border: "1px solid #e3ebe8",
-                boxShadow: "0 8px 24px -6px rgba(16, 32, 29, 0.12)",
-                color: "#10201d",
+                border: "1px solid var(--border-200)",
+                boxShadow: "var(--shadow-md)",
+                background: "var(--surface-0)",
+                color: "var(--ink-900)",
                 fontSize: "0.88rem",
                 fontWeight: 500,
               },

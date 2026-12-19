@@ -36,6 +36,23 @@
   --info-700: #1d4ed8;
   --info-100: #dbeafe;
 
+  /* Colours that differ between light and dark mode beyond the scales above. */
+  --header-bg: rgba(245, 248, 247, 0.85);
+  --danger-border: #fecdd3;
+  --danger-border-strong: #fda4af;
+  --danger-solid: #e11d48;
+  --warning-border: #fcd34d;
+  --border-hover: #c2d1cc;
+  --private-bg: #fffdf5;
+  --button-hover-bg: #0f766e;
+  --overlay: rgba(16, 32, 29, 0.4);
+  --chart-grid: #e6eeeb;
+  --chart-axis: #64756f;
+  --chart-bar: #0d9488;
+  --chart-cursor: rgba(13, 148, 136, 0.06);
+
+  color-scheme: light;
+
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -235,7 +252,7 @@ textarea {
   top: 0;
   z-index: 20;
   min-height: 68px;
-  background: rgba(245, 248, 247, 0.85);
+  background: var(--header-bg);
   backdrop-filter: saturate(160%) blur(10px);
   border-bottom: 1px solid var(--border-200);
   display: flex;
@@ -322,7 +339,7 @@ textarea {
   min-width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: var(--danger-600);
+  background: var(--danger-solid);
   color: #fff;
   font-size: 0.66rem;
   font-weight: 700;
@@ -729,18 +746,18 @@ textarea {
 }
 
 .primary-btn:hover:not(:disabled) {
-  background: var(--brand-700);
+  background: var(--button-hover-bg);
 }
 
 .danger-btn {
   background: var(--surface-0);
   color: var(--danger-700);
-  border-color: #fecdd3;
+  border-color: var(--danger-border);
 }
 
 .danger-btn:hover:not(:disabled) {
   background: var(--danger-100);
-  border-color: #fda4af;
+  border-color: var(--danger-border-strong);
 }
 
 .secondary-btn {
@@ -818,7 +835,7 @@ textarea {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(16, 32, 29, 0.4);
+  background: var(--overlay);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
@@ -913,7 +930,7 @@ textarea {
   border-radius: var(--radius-md);
   background: var(--danger-100);
   color: var(--danger-700);
-  border: 1px solid #fecdd3;
+  border: 1px solid var(--danger-border);
   font-weight: 700;
   font-size: 0.88rem;
 }
@@ -1027,7 +1044,7 @@ textarea {
   background:
     radial-gradient(60% 50% at 85% 10%, rgba(94, 234, 212, 0.35) 0%, transparent 60%),
     radial-gradient(50% 45% at 0% 100%, rgba(20, 184, 166, 0.35) 0%, transparent 60%),
-    linear-gradient(160deg, var(--brand-700) 0%, var(--brand-800) 70%, #0b4a46 100%);
+    linear-gradient(160deg, #0f766e 0%, #115e59 70%, #0b4a46 100%);
 }
 
 .auth-aside::after {
@@ -1314,7 +1331,7 @@ textarea {
 }
 
 .auth-input:hover {
-  border-color: #c2d1cc;
+  border-color: var(--border-hover);
 }
 
 .auth-input:focus {
@@ -1391,7 +1408,7 @@ textarea {
 }
 
 .auth-submit:hover:not(:disabled) {
-  background: var(--brand-700);
+  background: var(--button-hover-bg);
 }
 
 .auth-submit:active:not(:disabled) {
@@ -1476,7 +1493,7 @@ textarea {
 }
 
 .role-option:hover {
-  border-color: #b5c8c2;
+  border-color: var(--border-hover);
 }
 
 .role-option input {
@@ -1696,7 +1713,7 @@ textarea {
     position: fixed;
     inset: 0;
     border: none;
-    background: rgba(16, 32, 29, 0.4);
+    background: var(--overlay);
     z-index: 25;
   }
 
@@ -2317,7 +2334,7 @@ button.header-avatar:focus-visible {
 }
 
 .turn-near {
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--warning-border);
   background: var(--warning-100);
   color: var(--warning-700);
 }
@@ -3405,7 +3422,7 @@ body.qb-body {
 }
 
 .visit-private-field textarea {
-  background: #fffdf5;
+  background: var(--private-bg);
 }
 
 .visit-follow-up {
@@ -4086,4 +4103,158 @@ body.qb-body {
 
 .report-body .stat-value {
   text-transform: none;
+}
+
+
+/* ------------------------------------------------------------------
+   Dark mode: the same tokens, re-stepped for dark surfaces.
+   Set by utils/theme.js (and before first paint by index.html).
+   ------------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  --brand-800: #99f6e4;
+  --brand-700: #5eead4;
+  --brand-600: #0d9488;
+  --brand-500: #2dd4bf;
+  --brand-100: #134e48;
+  --brand-50: #0f2926;
+
+  --ink-900: #e7efec;
+  --ink-700: #bccac5;
+  --ink-500: #8fa19b;
+  --ink-400: #6f817b;
+
+  --surface-0: #131c1a;
+  --surface-50: #0c1311;
+  --surface-100: #1b2623;
+  --border-200: #24322e;
+  --border-300: #314440;
+
+  --success-700: #6ee7b7;
+  --success-100: #0f2f25;
+  --warning-700: #fcd34d;
+  --warning-100: #33260b;
+  --danger-600: #fb7185;
+  --danger-700: #fda4af;
+  --danger-100: #3a141c;
+  --info-700: #93c5fd;
+  --info-100: #142445;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+  --ring: 0 0 0 4px rgba(45, 212, 191, 0.22);
+
+  --header-bg: rgba(12, 19, 17, 0.85);
+  --danger-border: #6b2131;
+  --danger-border-strong: #9f2d45;
+  --warning-border: #6b4f12;
+  --border-hover: #43605a;
+  --private-bg: #1c1a12;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --chart-grid: #24322e;
+  --chart-axis: #8fa19b;
+  --chart-bar: #14b8a6;
+  --chart-cursor: rgba(45, 212, 191, 0.08);
+
+  color-scheme: dark;
+}
+
+/* Paper is white: print with the light theme. */
+@media print {
+  :root[data-theme="dark"] {
+    --brand-800: #115e59;
+    --brand-700: #0f766e;
+    --brand-100: #ccfbf1;
+    --brand-50: #f0fdfa;
+    --ink-900: #10201d;
+    --ink-700: #3a4b47;
+    --ink-500: #64756f;
+    --ink-400: #8a9a95;
+    --surface-0: #ffffff;
+    --surface-50: #ffffff;
+    --surface-100: #eef3f1;
+    --border-200: #e3ebe8;
+    --border-300: #d3dfdb;
+    --success-700: #047857;
+    --success-100: #d1fae5;
+    --private-bg: #fffdf5;
+    color-scheme: light;
+  }
+}
+
+/* Appearance switch in the avatar menu */
+.theme-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  margin: 4px 0;
+  background: var(--surface-100);
+  border-radius: var(--radius-md);
+}
+
+.theme-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-500);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-switch button[aria-pressed="true"] {
+  background: var(--surface-0);
+  color: var(--ink-900);
+  box-shadow: var(--shadow-xs);
+}
+
+.theme-switch-label {
+  padding: 6px 10px 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.auth-main {
+  position: relative;
+}
+
+.theme-switch.auth-theme-switch {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  margin: 0;
+  grid-template-columns: repeat(3, 30px);
+  background: var(--surface-0);
+  border: 1px solid var(--border-200);
+}
+
+.theme-switch.is-compact button {
+  height: 26px;
+  padding: 0;
+}
+
+.theme-switch.is-compact button[aria-pressed="true"] {
+  background: var(--surface-100);
+}
+
+/* These blocks are always deep teal, in light and dark mode alike: keep the
+   light-theme values of the tokens used inside them. */
+.auth-aside,
+.token-now {
+  --brand-800: #115e59;
+  --brand-700: #0f766e;
+  --brand-100: #ccfbf1;
+  --brand-50: #f0fdfa;
+  --surface-100: #eef3f1;
 }

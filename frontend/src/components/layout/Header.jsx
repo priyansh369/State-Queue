@@ -4,6 +4,7 @@ import { useAuth } from "../../state/AuthContext";
 import { useNotifications } from "../../state/NotificationContext";
 import ChangePasswordModal from "../common/ChangePasswordModal";
 import Icon from "../common/Icon";
+import ThemeSwitch from "../common/ThemeSwitch";
 import { initials, ROLE_LABEL, rolePath } from "./Sidebar";
 
 // Close a popup when the user clicks outside it or presses Escape.
@@ -155,6 +156,8 @@ export default function Header({ onMenuToggle }) {
                   <Icon name="lock" size={17} />
                   Change password
                 </button>
+                <div className="theme-switch-label">Appearance</div>
+                <ThemeSwitch />
                 <button
                   type="button"
                   role="menuitem"

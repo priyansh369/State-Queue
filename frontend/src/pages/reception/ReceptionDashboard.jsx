@@ -7,11 +7,15 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 import StatCard from "../../components/common/StatCard";
 import Table from "../../components/common/Table";
 import api from "../../utils/api";
+import { useThemeColors } from "../../utils/theme";
 import { formatDateTime } from "../../utils/format";
 import { subscribeQueueUpdates } from "../../utils/realtime";
 import PasswordResetCodeCard from "./PasswordResetCodeCard";
 
+const CHART_TOKENS = ["chart-grid", "chart-axis", "chart-bar", "chart-cursor"];
+
 export default function ReceptionDashboard() {
+  const chart = useThemeColors(CHART_TOKENS);
   const [stats, setStats] = useState(null);
   const [queue, setQueue] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
@@ -307,11 +311,15 @@ export default function ReceptionDashboard() {
           <div className="chart-box">
             <ResponsiveContainer width="100%" height={230}>
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="#e6eeeb" />
-                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: "#64756f", fontSize: 12 }} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#64756f", fontSize: 12 }} />
-                <Tooltip cursor={{ fill: "rgba(13, 148, 136, 0.06)" }} contentStyle={{ borderRadius: 10, border: "1px solid #e3ebe8" }} />
-                <Bar dataKey="value" fill="#0d9488" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                <CartesianGrid vertical={false} stroke={chart["chart-grid"]} />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: chart["chart-axis"], fontSize: 12 }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: chart["chart-axis"], fontSize: 12 }} />
+                <Tooltip
+                  cursor={{ fill: chart["chart-cursor"] }}
+                  contentStyle={{ borderRadius: 10, border: "1px solid var(--border-200)", background: "var(--surface-0)", color: "var(--ink-900)" }}
+                  labelStyle={{ color: "var(--ink-900)" }}
+                />
+                <Bar dataKey="value" fill={chart["chart-bar"]} radius={[6, 6, 0, 0]} maxBarSize={44} />
               </BarChart>
             </ResponsiveContainer>
           </div>
