@@ -13,7 +13,7 @@ from auth_utils import resolve_socket_identity
 from database import ping_database
 from db_migrations import migrate
 from websocket_manager import manager
-from routers import admin, auth, checkin, patient, doctor, reception, schedule, tokens, visits
+from routers import admin, auth, checkin, patient, doctor, reception, reports, schedule, tokens, visits
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the frontend read the file name of CSV downloads.
+    expose_headers=["Content-Disposition"],
 )
 
 app.include_router(auth.router)
@@ -49,6 +51,7 @@ app.include_router(admin.router)
 app.include_router(schedule.router)
 app.include_router(visits.router)
 app.include_router(checkin.router)
+app.include_router(reports.router)
 
 
 @app.on_event("startup")

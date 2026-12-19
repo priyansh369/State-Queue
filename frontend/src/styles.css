@@ -3906,3 +3906,184 @@ body.qb-body {
     background: #ffffff;
   }
 }
+
+/* ------------------------------------------------------------------
+   Reports
+   ------------------------------------------------------------------ */
+.report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.report-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip-btn.is-active {
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: #ffffff;
+}
+
+.report-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+  color: var(--ink-500);
+}
+
+.report-range input,
+.report-filters select {
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-300);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink-900);
+  background: var(--surface-0);
+}
+
+.report-filters select {
+  min-width: 180px;
+}
+
+.report-body.is-loading {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.report-muted {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-500);
+}
+
+.report-note {
+  margin: var(--space-3) 0 var(--space-5);
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.report-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.report-chart-head h3 {
+  margin: 0;
+}
+
+.report-chart-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.report-table-view {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.report-tooltip {
+  background: var(--surface-0);
+  border: 1px solid var(--border-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  color: var(--ink-900);
+  line-height: 1.5;
+}
+
+.report-tooltip-title {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.report-tooltip-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--brand-600);
+  margin-right: 4px;
+}
+
+.report-tooltip-muted {
+  color: var(--ink-500);
+}
+
+.report-empty p {
+  margin: 0;
+  color: var(--ink-500);
+}
+
+.report-share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.report-share > span:first-child {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-share-bar {
+  flex: 1;
+  max-width: 120px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-100);
+  overflow: hidden;
+}
+
+.report-share-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-600);
+}
+
+.report-doctors td {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 960px) {
+  .report-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .report-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .report-range input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .report-filters select {
+    min-width: 0;
+  }
+}
+
+.report-body .stat-value {
+  text-transform: none;
+}

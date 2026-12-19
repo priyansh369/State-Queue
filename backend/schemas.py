@@ -520,3 +520,53 @@ class CheckedInVisit(BaseModel):
 class CheckInResult(BaseModel):
     already_checked_in: bool
     visits: list[CheckedInVisit]
+
+
+class ReportTotals(BaseModel):
+    visits: int
+    completed: int
+    cancelled: int
+    still_waiting: int
+    emergencies: int
+    online_bookings: int
+    walk_ins: int
+    average_wait_minutes: Optional[float] = None
+    median_wait_minutes: Optional[float] = None
+    average_consult_minutes: Optional[float] = None
+    completion_rate: Optional[float] = None
+    check_in_rate: Optional[float] = None
+
+
+class ReportDay(BaseModel):
+    date: date
+    visits: int
+    completed: int
+    cancelled: int
+    average_wait_minutes: Optional[float] = None
+
+
+class ReportHour(BaseModel):
+    hour: int
+    visits: int
+
+
+class ReportDoctor(BaseModel):
+    doctor_id: int
+    doctor_name: str
+    visits: int
+    completed: int
+    cancelled: int
+    emergencies: int
+    average_wait_minutes: Optional[float] = None
+    average_consult_minutes: Optional[float] = None
+
+
+class ReportSummary(BaseModel):
+    start: date
+    end: date
+    doctor_id: Optional[int] = None
+    timezone: str
+    totals: ReportTotals
+    days: list[ReportDay]
+    hours: list[ReportHour]
+    doctors: list[ReportDoctor]

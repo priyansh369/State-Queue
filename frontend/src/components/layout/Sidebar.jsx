@@ -5,6 +5,7 @@ import Icon, { BrandMark } from "../common/Icon";
 function iconFor(label) {
   const l = String(label || "").toLowerCase();
   if (l.includes("check-in")) return "qr";
+  if (l.includes("report")) return "chart";
   if (l.includes("token")) return "token";
   if (l.includes("waiting")) return "screen";
   if (l.includes("queue")) return "queue";

@@ -5,6 +5,7 @@ import ReceptionDashboard from "./ReceptionDashboard";
 import TokensPage from "./TokensPage";
 import WaitingScreenPage from "./WaitingScreenPage";
 import CheckInQrPage from "./CheckInQrPage";
+import ReportsPage from "../../components/reports/ReportsPage";
 
 export default function ReceptionLayout() {
   const links = [
@@ -12,6 +13,7 @@ export default function ReceptionLayout() {
     { to: "/reception/tokens", label: "Tokens" },
     { to: "/reception/waiting-screen", label: "Waiting Screen" },
     { to: "/reception/check-in", label: "Check-in QR" },
+    { to: "/reception/reports", label: "Reports" },
     { to: "/reception/profile", label: "My profile" },
   ];
   return (
@@ -21,6 +23,7 @@ export default function ReceptionLayout() {
         <Route path="tokens" element={<TokensPage />} />
         <Route path="waiting-screen" element={<WaitingScreenPage />} />
         <Route path="check-in" element={<CheckInQrPage />} />
+        <Route path="reports" element={<ReportsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Routes>
     </AppShell>
