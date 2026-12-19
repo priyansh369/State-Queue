@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
 import AuthLayout, { AuthField, PasswordInput, SubmitButton } from "../../components/auth/AuthLayout";
 import { useAuth } from "../../state/AuthContext";
+import { takePendingCheckIn } from "../../utils/checkIn";
 
 const HOME_BY_ROLE = { patient: "/patient", doctor: "/doctor", receptionist: "/reception", admin: "/admin" };
 
@@ -18,6 +19,11 @@ export default function LoginPage() {
     try {
       setLoading(true);
       const user = await login(email, password);
+      const pendingCheckIn = takePendingCheckIn();
+      if (pendingCheckIn && user.role === "patient") {
+        navigate(`/check-in/${pendingCheckIn}`);
+        return;
+      }
       navigate(HOME_BY_ROLE[user.role] || "/");
     } catch (error) {
       toast.error(error?.response?.data?.error?.message || "Login failed");

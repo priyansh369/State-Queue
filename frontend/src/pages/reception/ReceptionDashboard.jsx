@@ -1,3 +1,4 @@
+import ArrivalBadge from "../../components/queue/ArrivalBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -176,6 +177,16 @@ export default function ReceptionDashboard() {
     }
   };
 
+  const markArrived = async (id) => {
+    try {
+      await api.put(`/check-in/visit/${id}`);
+      toast.success("Marked as arrived");
+      await loadAll({ background: true });
+    } catch (error) {
+      toast.error(error?.response?.data?.error?.message || "Couldn't mark as arrived");
+    }
+  };
+
   const cancel = async (id) => {
     try {
       await api.delete(`/reception/cancel/${id}`);
@@ -324,7 +335,17 @@ export default function ReceptionDashboard() {
           rowKey="id"
           columns={[
             { key: "id", title: "ID", dataIndex: "id" },
-            { key: "name", title: "Name", dataIndex: "name" },
+            {
+              key: "name",
+              title: "Name",
+              dataIndex: "name",
+              render: (value, row) => (
+                <div className="queue-name">
+                  <span>{value}</span>
+                  <ArrivalBadge arrived={row.arrived} onMarkArrived={() => markArrived(row.id)} />
+                </div>
+              ),
+            },
             {
               key: "priority",
               title: "Priority",

@@ -82,7 +82,7 @@ export default function VisitCard({ visit, actions = null, showPatient = false, 
       </dl>
 
       {!hasSharedNote(note) && !note?.private_notes && visit.status === "completed" ? (
-        <p className="visit-empty">No notes were written for this visit.</p>
+        <p className="visit-card-empty">No notes were written for this visit.</p>
       ) : null}
     </article>
   );

@@ -7,6 +7,7 @@ import PatientLayout from "./pages/patient/PatientLayout";
 import DoctorLayout from "./pages/doctor/DoctorLayout";
 import ReceptionLayout from "./pages/reception/ReceptionLayout";
 import WaitingRoomScreen from "./pages/public/WaitingRoomScreen";
+import CheckInPage from "./pages/public/CheckInPage";
 import LoadingSpinner from "./components/common/LoadingSpinner";
 import { useAuth } from "./state/AuthContext";
 import { decodeJwt } from "./utils/jwt";
@@ -71,6 +72,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/waiting-screen/:doctorId" element={<WaitingRoomScreen />} />
       <Route path="/waiting-screen" element={<WaitingRoomScreen />} />
+      <Route path="/check-in/:code" element={<CheckInPage />} />
 
       <Route
         path="/patient/*"

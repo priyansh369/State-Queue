@@ -368,6 +368,17 @@ export default function PatientDashboard({ showBooking }) {
             <span className={`status-pill status-${String(currentStatus.status || "").toLowerCase()}`}>
               {live?.token_status === "in_progress" ? "With the doctor" : formatStatus(currentStatus.status)}
             </span>
+            {isWaiting ? (
+              currentStatus.arrived ? (
+                <span className="check-in-state is-in">
+                  <Icon name="check" size={14} strokeWidth={2.4} /> Checked in
+                </span>
+              ) : (
+                <span className="check-in-state">
+                  <Icon name="qr" size={14} /> At the clinic? Scan the check-in QR at the entrance
+                </span>
+              )
+            ) : null}
           </div>
           <a
             className="secondary-btn visit-screen-link"

@@ -41,6 +41,11 @@ def escalation_required(patient: dict) -> bool:
     )
 
 
+def has_arrived(patient: dict) -> bool:
+    """Checked in at the clinic. Walk-ins (no patient account) were registered in person."""
+    return bool(patient.get("arrived_at")) or not patient.get("user_id")
+
+
 def map_queue_patient(
     _db,
     patient: dict,
@@ -63,6 +68,7 @@ def map_queue_patient(
         waiting_minutes=waiting_minutes(patient),
         waiting_seconds=waiting_seconds(patient),
         escalation_required=escalation_required(patient),
+        arrived=has_arrived(patient),
     )
 
 
@@ -86,6 +92,7 @@ def create_patient_with_queue(
     priority: str,
     doctor_id: int,
     user_id: int | None = None,
+    arrived: bool = False,
 ) -> dict:
     return insert_row(
         db,
@@ -104,6 +111,7 @@ def create_patient_with_queue(
             "created_at": utcnow(),
             "started_serving_at": None,
             "completed_at": None,
+            "arrived_at": utcnow() if arrived else None,
         },
     )
 

@@ -11,6 +11,7 @@ import api from "../../utils/api";
 import { subscribeQueueUpdates } from "../../utils/realtime";
 import Icon from "../../components/common/Icon";
 import VisitNotesModal from "../../components/visits/VisitNotesModal";
+import ArrivalBadge from "../../components/queue/ArrivalBadge";
 
 export default function DoctorDashboard() {
   const { user } = useAuth();
@@ -200,6 +201,7 @@ export default function DoctorDashboard() {
                       {nowServing.priority}
                     </span>
                     <span className="token-wait">Est: {nowServing.estimated_wait_minutes} min</span>
+                    {nowServing.arrived ? null : <span className="token-away">Not here yet</span>}
                   </div>
                 </div>
               </div>
@@ -243,7 +245,17 @@ export default function DoctorDashboard() {
           rowKey="id"
           columns={[
             { key: "id", title: "ID", dataIndex: "id" },
-            { key: "name", title: "Name", dataIndex: "name" },
+            {
+              key: "name",
+              title: "Name",
+              dataIndex: "name",
+              render: (value, row) => (
+                <div className="queue-name">
+                  <span>{value}</span>
+                  <ArrivalBadge arrived={row.arrived} />
+                </div>
+              ),
+            },
             {
               key: "priority",
               title: "Priority",

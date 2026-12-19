@@ -235,6 +235,7 @@ class QueuePatient(BaseModel):
     waiting_minutes: int = 0
     waiting_seconds: int = 0
     escalation_required: bool = False
+    arrived: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -500,3 +501,22 @@ class VisitDetail(BaseModel):
 
     visit: VisitSummary
     history: list[VisitSummary]
+
+
+class CheckInPoster(BaseModel):
+    code: str
+    path: str  # app path the QR code opens, e.g. /check-in/AB12CD34EF
+    valid_on: date
+    valid_label: str
+
+
+class CheckedInVisit(BaseModel):
+    id: int
+    doctor_name: str
+    token_number: Optional[int] = None
+    people_ahead: int = 0
+
+
+class CheckInResult(BaseModel):
+    already_checked_in: bool
+    visits: list[CheckedInVisit]

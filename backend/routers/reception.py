@@ -51,6 +51,7 @@ def register_patient(
         symptoms=patient_in.symptoms,
         priority=patient_in.priority,
         doctor_id=patient_in.doctor_id,
+        arrived=True,
     )
     create_appointment_for_patient(db, patient_id=patient["id"], doctor_id=patient_in.doctor_id)
     create_opd_token(db, patient_id=patient["id"], doctor_id=patient_in.doctor_id)

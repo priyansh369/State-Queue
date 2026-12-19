@@ -121,6 +121,8 @@ patients = Table(
     Column("created_at", DateTime, nullable=False),
     Column("started_serving_at", DateTime),
     Column("completed_at", DateTime),
+    # When the patient checked in at the clinic. Walk-ins registered at reception are here already.
+    Column("arrived_at", DateTime),
     UniqueConstraint("doctor_id", "queue_number", name="patients_doctor_queue_number_key"),
     CheckConstraint("priority IN ('normal', 'emergency')", name="patients_priority_check"),
     CheckConstraint("status IN ('waiting', 'completed', 'cancelled')", name="patients_status_check"),
@@ -246,6 +248,7 @@ _UPGRADES = (
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR(20) NOT NULL DEFAULT 'active'",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_count INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP WITHOUT TIME ZONE",
+    "ALTER TABLE patients ADD COLUMN IF NOT EXISTS arrived_at TIMESTAMP WITHOUT TIME ZONE",
     """
     DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_account_status_check') THEN
