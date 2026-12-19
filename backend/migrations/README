@@ -1,0 +1,15 @@
+Database migrations (Alembic).
+
+The tables are defined in database.py. When you change them:
+
+    cd backend
+    python -m alembic revision --autogenerate -m "describe the change"
+
+Read the new file in migrations/versions/ and fix anything autogenerate got
+wrong (renames show up as drop + add), then commit it. The backend applies
+pending migrations when it starts (db_migrations.migrate()), so Render and
+Neon pick them up on the next deploy. To apply them by hand:
+
+    python -m alembic upgrade head
+
+The tests fail if database.py and the migrations don't match.

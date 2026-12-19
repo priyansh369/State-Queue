@@ -43,6 +43,17 @@ npm run dev
 
 App: `http://localhost:5173`
 
+### Database changes (migrations)
+
+Tables are defined in `backend/database.py`, and every change to them ships as an Alembic migration in `backend/migrations/versions/`. After changing a table:
+
+```bash
+cd backend
+python -m alembic revision --autogenerate -m "add discharge summary"
+```
+
+Check the generated file, then commit it with your change. The backend applies pending migrations when it starts, so Render and Neon update on the next deploy. To apply them by hand, run `python -m alembic upgrade head`. The tests fail if `database.py` and the migrations don't match.
+
 ### Tests
 
 ```bash

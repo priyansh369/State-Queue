@@ -213,7 +213,9 @@ def main() -> None:
         if u["reset_issued_by"] not in user_ids:
             u["reset_issued_by"] = None
 
-    pg.metadata.create_all(engine)
+    from db_migrations import migrate
+
+    migrate(engine)
     with engine.begin() as conn:
         existing = sum(conn.execute(select(func.count()).select_from(t)).scalar_one() for t in rows)
         if existing and not args.replace:

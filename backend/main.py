@@ -10,7 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
 
 from auth_utils import resolve_socket_identity
-from database import ensure_schema, ping_database
+from database import ping_database
+from db_migrations import migrate
 from websocket_manager import manager
 from routers import admin, auth, checkin, patient, doctor, reception, schedule, tokens, visits
 
@@ -53,7 +54,8 @@ app.include_router(checkin.router)
 @app.on_event("startup")
 def initialize_database():
     try:
-        ensure_schema()
+        revision = migrate()
+        logger.info("Database schema at revision %s", revision)
         startup_state["db_ready"] = True
         startup_state["db_error"] = None
     except Exception as exc:

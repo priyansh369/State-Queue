@@ -38,10 +38,11 @@ def main() -> int:
 
     import models
     from auth_utils import get_password_hash
-    from database import engine, ensure_schema, find_one, insert_row, update_rows, users, utcnow
+    from database import engine, find_one, insert_row, update_rows, users, utcnow
+    from db_migrations import migrate
     from schemas import _check_password_strength
 
-    ensure_schema()
+    migrate()
     with engine.connect() as probe:
         db_name = probe.exec_driver_sql("select current_database()").scalar_one()
     print(f"Database: {db_name} ({args.env_var})")

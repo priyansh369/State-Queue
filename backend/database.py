@@ -242,32 +242,6 @@ visit_notes = Table(
     Column("updated_at", DateTime, nullable=False),
 )
 
-# Columns added after the first release. create_all() only creates missing
-# tables, so existing databases get these through idempotent ALTERs.
-_UPGRADES = (
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR(20) NOT NULL DEFAULT 'active'",
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_count INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP WITHOUT TIME ZONE",
-    "ALTER TABLE patients ADD COLUMN IF NOT EXISTS arrived_at TIMESTAMP WITHOUT TIME ZONE",
-    """
-    DO $$ BEGIN
-      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_account_status_check') THEN
-        ALTER TABLE users ADD CONSTRAINT users_account_status_check
-          CHECK (account_status IN ('active', 'pending', 'disabled'));
-      END IF;
-    END $$
-    """,
-)
-
-
-def ensure_schema() -> None:
-    """Create any missing tables, indexes and columns. Safe to run on every startup."""
-    metadata.create_all(engine)
-    with engine.begin() as conn:
-        for statement in _UPGRADES:
-            conn.execute(text(statement))
-
-
 def ping_database() -> dict[str, str]:
     with engine.connect() as conn:
         name = conn.execute(text("select current_database()")).scalar_one()

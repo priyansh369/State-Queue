@@ -71,6 +71,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 import database  # noqa: E402
+from db_migrations import migrate  # noqa: E402
 from main import app  # noqa: E402
 
 PASSWORD = "Test!Passw0rd"
@@ -78,12 +79,14 @@ PASSWORD = "Test!Passw0rd"
 
 @pytest.fixture(scope="session", autouse=True)
 def _schema():
+    # Build the test schema from nothing through the migrations, as a new database would be.
     with database.engine.begin() as conn:
-        conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {TEST_SCHEMA}"))
+        conn.execute(text(f"DROP SCHEMA IF EXISTS {TEST_SCHEMA} CASCADE"))
+        conn.execute(text(f"CREATE SCHEMA {TEST_SCHEMA}"))
         current = conn.execute(text("SELECT current_schema()")).scalar()
     if current != TEST_SCHEMA:
         pytest.exit(f"Refusing to run: connections use schema '{current}', not '{TEST_SCHEMA}'.", returncode=2)
-    database.ensure_schema()
+    migrate()
     yield
     database.engine.dispose()
 
@@ -91,7 +94,7 @@ def _schema():
 @pytest.fixture(autouse=True)
 def _clean_tables():
     # Schema-qualified, so this can only ever empty the test tables.
-    tables = ", ".join(f"{TEST_SCHEMA}.{t.name}" for t in database.metadata.sorted_tables)
+    tables = ", ".join(f"{TEST_SCHEMA}.{t.name}" for t in database.metadata.sorted_tables)  # not alembic_version
     with database.engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     yield
