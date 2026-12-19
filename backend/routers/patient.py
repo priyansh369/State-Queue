@@ -43,7 +43,7 @@ def book_appointment(
     current_user=Depends(require_role(models.UserRoleEnum.PATIENT)),
 ):
     doctor = find_one(
-        db, users, users.c.id == patient_in.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR
+        db, users, users.c.id == patient_in.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE
     )
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")

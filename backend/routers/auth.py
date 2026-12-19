@@ -10,6 +10,7 @@ from auth_utils import (
     create_access_token,
     get_current_user,
     get_password_hash,
+    inactive_account_message,
     is_bcrypt_hash,
     reset_code_matches,
     verify_password,
@@ -56,11 +57,18 @@ def register_user(user_in: schemas.UserCreate, db=DB):
             ),
         )
 
+    # Roles are stored lowercase; schemas.UserCreate already restricts the values.
+    role = user_in.role.lower()
+    if role == models.UserRoleEnum.ADMIN:
+        # Admins are created with backend/create_admin.py, never by self sign-up.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin accounts can't be created from the sign-up page.",
+        )
+
     if _find_user_by_email(db, user_in.email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
 
-    # Roles are stored lowercase; schemas.UserCreate already restricts the values.
-    role = user_in.role.lower()
     if role not in [
         models.UserRoleEnum.PATIENT,
         models.UserRoleEnum.DOCTOR,
@@ -69,6 +77,8 @@ def register_user(user_in: schemas.UserCreate, db=DB):
     ]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role")
 
+    # Doctors and receptionists can see patient data, so an admin approves them first.
+    needs_approval = role in models.STAFF_ROLES
     try:
         with db.begin_nested():
             user = insert_row(
@@ -79,7 +89,10 @@ def register_user(user_in: schemas.UserCreate, db=DB):
                     "email": user_in.email,
                     "password": get_password_hash(user_in.password),
                     "role": role,
-                    "is_available": True,
+                    "is_available": not needs_approval,
+                    "account_status": (
+                        models.AccountStatusEnum.PENDING if needs_approval else models.AccountStatusEnum.ACTIVE
+                    ),
                     "created_at": utcnow(),
                 },
             )
@@ -92,7 +105,12 @@ def register_user(user_in: schemas.UserCreate, db=DB):
         "name": user["name"],
         "email": user["email"],
         "role": user["role"],
-        "message": "Registration successful. You can log in now.",
+        "account_status": user["account_status"],
+        "message": (
+            "Registration received. You can log in once the hospital admin approves your account."
+            if needs_approval
+            else "Registration successful. You can log in now."
+        ),
     }
 
 
@@ -104,6 +122,10 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db=DB):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+    # Checked only after the password, so this can't be used to probe which emails exist.
+    message = inactive_account_message(user)
+    if message:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=message)
 
     if not is_bcrypt_hash(user.get("password", "")):
         update_rows(db, users, {"password": get_password_hash(form_data.password)}, users.c.id == user["id"])
@@ -138,6 +160,7 @@ def _profile(db, user: dict) -> dict:
         "email": user["email"],
         "role": role,
         "is_available": bool(user.get("is_available", True)),
+        "account_status": user.get("account_status") or models.AccountStatusEnum.ACTIVE,
         "created_at": user["created_at"],
         "activity_count": activity,
         "activity_label": label,
@@ -206,6 +229,7 @@ def list_doctors(db=DB):
         users,
         users.c.role == models.UserRoleEnum.DOCTOR,
         users.c.is_available.is_(True),
+        users.c.account_status == models.AccountStatusEnum.ACTIVE,
         order_by=users.c.name,
     )
 

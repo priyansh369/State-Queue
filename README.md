@@ -45,7 +45,17 @@ App: `http://localhost:5173`
 
 ### Notes
 
-- Use **Register** to create patient/doctor/receptionist accounts.
+- Use **Register** to create patient/doctor/receptionist accounts. Patients can sign in at once;
+  doctor and reception accounts wait until an admin approves them on the **Staff & accounts** page.
+- Admins can't sign up on the website. Create the first admin from the `backend` folder (it asks for
+  the email, name and password; for an existing account it offers to make it an admin):
+
+  ```bash
+  python create_admin.py                               # database in DATABASE_URL
+  python create_admin.py --env-var NEON_DATABASE_URL   # another URL stored in backend/.env
+  ```
+
+- Admins can also disable and re-enable staff and patient accounts; a disabled user is signed out at once.
 - Login redirects to the correct panel based on role.
 - Emergency patients are surfaced at the top of queues, with basic wait-time estimation.
 - There is no email delivery. A user who forgets their password asks reception, who issues a

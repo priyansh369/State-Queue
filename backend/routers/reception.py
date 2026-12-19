@@ -35,7 +35,7 @@ def register_patient(
     db=DB,
     current_user=Depends(require_role(models.UserRoleEnum.RECEPTIONIST, models.UserRoleEnum.ADMIN)),
 ):
-    doctor = find_one(db, users, users.c.id == patient_in.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR)
+    doctor = find_one(db, users, users.c.id == patient_in.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE)
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
     if not doctor.get("is_available", True):
@@ -164,7 +164,7 @@ def transfer_patient(
     if patient.get("doctor_id") == body.doctor_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Patient is already assigned to this doctor")
 
-    target_doctor = find_one(db, users, users.c.id == body.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR)
+    target_doctor = find_one(db, users, users.c.id == body.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE)
     if not target_doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target doctor not found")
     if not target_doctor.get("is_available", True):
@@ -228,7 +228,7 @@ def list_doctors(
     current_user=Depends(require_role(models.UserRoleEnum.RECEPTIONIST, models.UserRoleEnum.ADMIN)),
     include_unavailable: bool = True,
 ):
-    where = [users.c.role == models.UserRoleEnum.DOCTOR]
+    where = [users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE]
     if not include_unavailable:
         where.append(users.c.is_available.is_(True))
     return find_all(db, users, *where, order_by=users.c.name)

@@ -107,8 +107,13 @@ export function AuthProvider({ children }) {
   };
 
   const register = async ({ name, email, password, role }) => {
-    await api.post("/auth/register", { name, email, password, role });
-    toast.success("Registered successfully");
+    const res = await api.post("/auth/register", { name, email, password, role });
+    if (res.data?.account_status === "pending") {
+      toast.success(res.data.message, { duration: 8000 });
+    } else {
+      toast.success("Registered successfully");
+    }
+    return res.data;
   };
 
   // Keep the signed-in user's name/email in sync after a profile edit.

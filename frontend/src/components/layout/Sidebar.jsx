@@ -9,6 +9,7 @@ function iconFor(label) {
   if (l.includes("queue")) return "queue";
   if (l.includes("book")) return "book";
   if (l.includes("profile")) return "user";
+  if (l.includes("staff")) return "shield";
   return "dashboard";
 }
 

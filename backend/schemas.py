@@ -59,6 +59,7 @@ class ProfileOut(BaseModel):
     name: str
     email: str
     role: str
+    account_status: str = "active"
     is_available: bool
     created_at: datetime
     # Patient: visits booked. Doctor: patients seen. Others: actions in the audit log.
@@ -76,6 +77,7 @@ class RegistrationResponse(BaseModel):
     name: str
     email: str
     role: str
+    account_status: str = "active"
     message: str = "Registration successful. You can log in now."
 
 
@@ -337,3 +339,13 @@ class WaitingScreenSummary(BaseModel):
     next_token: Optional[OpdTokenOut]
     upcoming_tokens: list[OpdTokenOut]
     refreshed_at: datetime
+
+
+class AdminUserOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+    account_status: str
+    is_available: bool
+    created_at: datetime

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from auth_utils import decode_access_token
 from database import ensure_schema, ping_database
 from websocket_manager import manager
-from routers import auth, patient, doctor, reception, tokens
+from routers import admin, auth, patient, doctor, reception, tokens
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ app.include_router(patient.router)
 app.include_router(doctor.router)
 app.include_router(reception.router)
 app.include_router(tokens.router)
+app.include_router(admin.router)
 
 
 @app.on_event("startup")

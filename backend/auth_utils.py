@@ -124,7 +124,20 @@ def get_current_user(
             detail="User not found for token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # A disabled (or not yet approved) account loses access at once, even with a valid token.
+    message = inactive_account_message(user)
+    if message:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=message)
     return user
+
+
+def inactive_account_message(user: dict) -> str | None:
+    account_status = user.get("account_status") or models.AccountStatusEnum.ACTIVE
+    if account_status == models.AccountStatusEnum.PENDING:
+        return "Your account is waiting for approval by the hospital admin."
+    if account_status == models.AccountStatusEnum.DISABLED:
+        return "This account has been disabled. Please contact the hospital admin."
+    return None
 
 
 def require_role(*roles: str):

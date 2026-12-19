@@ -5,6 +5,15 @@ class UserRoleEnum(str):
     ADMIN = "admin"
 
 
+class AccountStatusEnum(str):
+    ACTIVE = "active"
+    PENDING = "pending"  # staff sign-up waiting for an admin
+    DISABLED = "disabled"
+
+
+STAFF_ROLES = (UserRoleEnum.DOCTOR, UserRoleEnum.RECEPTIONIST)
+
+
 class PriorityEnum(str):
     NORMAL = "normal"
     EMERGENCY = "emergency"

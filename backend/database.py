@@ -88,7 +88,12 @@ users = Table(
     Column("reset_expires_at", DateTime),
     Column("reset_attempts", Integer, nullable=False, server_default=text("0")),
     Column("reset_issued_by", Integer),
+    # Staff (doctor/receptionist) sign-ups start "pending" until an admin approves them.
+    Column("account_status", String(20), nullable=False, server_default=text("'active'")),
     CheckConstraint("role IN ('patient', 'doctor', 'receptionist', 'admin')", name="users_role_check"),
+    CheckConstraint(
+        "account_status IN ('active', 'pending', 'disabled')", name="users_account_status_check"
+    ),
 )
 # Emails are matched case-insensitively at login/sign-up; enforce that here too.
 Index("users_email_lower_key", func.lower(users.c.email), unique=True)
@@ -167,9 +172,27 @@ opd_tokens = Table(
 )
 
 
+# Columns added after the first release. create_all() only creates missing
+# tables, so existing databases get these through idempotent ALTERs.
+_UPGRADES = (
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR(20) NOT NULL DEFAULT 'active'",
+    """
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_account_status_check') THEN
+        ALTER TABLE users ADD CONSTRAINT users_account_status_check
+          CHECK (account_status IN ('active', 'pending', 'disabled'));
+      END IF;
+    END $$
+    """,
+)
+
+
 def ensure_schema() -> None:
-    """Create any missing tables and indexes. Safe to run on every startup."""
+    """Create any missing tables, indexes and columns. Safe to run on every startup."""
     metadata.create_all(engine)
+    with engine.begin() as conn:
+        for statement in _UPGRADES:
+            conn.execute(text(statement))
 
 
 def ping_database() -> dict[str, str]:

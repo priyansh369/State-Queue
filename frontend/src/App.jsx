@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
+import AdminLayout from "./pages/admin/AdminLayout";
 import PatientLayout from "./pages/patient/PatientLayout";
 import DoctorLayout from "./pages/doctor/DoctorLayout";
 import ReceptionLayout from "./pages/reception/ReceptionLayout";
@@ -57,6 +58,7 @@ function RoleHomeRedirect() {
   if (payload?.role === "doctor") return <Navigate to="/doctor" replace />;
   if (payload?.role === "receptionist") return <Navigate to="/reception" replace />;
   if (payload?.role === "patient") return <Navigate to="/patient" replace />;
+  if (payload?.role === "admin") return <Navigate to="/admin" replace />;
   return <Navigate to="/login" replace />;
 }
 
@@ -91,6 +93,15 @@ export default function App() {
         element={
           <ProtectedRoute allowedRoles={["receptionist"]}>
             <ReceptionLayout />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/*"
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <AdminLayout />
           </ProtectedRoute>
         }
       />

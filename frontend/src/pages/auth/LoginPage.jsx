@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import AuthLayout, { AuthField, PasswordInput, SubmitButton } from "../../components/auth/AuthLayout";
 import { useAuth } from "../../state/AuthContext";
 
-const HOME_BY_ROLE = { patient: "/patient", doctor: "/doctor", receptionist: "/reception" };
+const HOME_BY_ROLE = { patient: "/patient", doctor: "/doctor", receptionist: "/reception", admin: "/admin" };
 
 export default function LoginPage() {
   const { login } = useAuth();

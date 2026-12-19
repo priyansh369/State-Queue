@@ -72,6 +72,13 @@ export default function RegisterPage() {
             </label>
           ))}
         </div>
+        {role !== "patient" ? (
+          <p className="role-approval-note">
+            <Icon name="shield" size={15} />
+            Doctor and reception accounts can see patient details, so the hospital admin approves them before
+            the first sign-in.
+          </p>
+        ) : null}
 
         <AuthField label="Full name">
           <input
