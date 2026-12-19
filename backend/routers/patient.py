@@ -2,7 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 import models, schemas
 from auth_utils import get_current_user, require_role
-from database import DB, appointments, find_all, find_one, patients, users
+from database import DB, appointments, find_all, find_one, opd_tokens, patients, users, utcnow
 from ml_engine import compute_patient_eta_minutes, compute_queue_estimates, estimate_next_service_minutes
 from realtime import emit_queue_update
 from sms_notifications import notify_new_appointment_sms
@@ -12,6 +12,7 @@ from services.hospital import (
     map_queue_patient,
 )
 from services.opd import create_opd_token
+from services.visits import find_active_token
 from ws_payloads import patient_payload
 
 router = APIRouter(prefix="/patient", tags=["patient"])
@@ -84,6 +85,33 @@ def book_appointment(
     return patient
 
 
+@router.get("/current", response_model=schemas.CurrentVisit)
+def get_current_visit(db=DB, current_user=Depends(require_role(models.UserRoleEnum.PATIENT))):
+    """
+    The visit this patient account should be watching: the latest booking still
+    waiting, otherwise the latest booking made today. Lets the dashboard find
+    the patient's place in the queue again after a reload or on another device.
+    """
+    waiting = find_one(
+        db,
+        patients,
+        patients.c.user_id == current_user["id"],
+        patients.c.status == models.StatusEnum.WAITING,
+        order_by=[patients.c.created_at.desc(), patients.c.id.desc()],
+    )
+    if waiting:
+        return schemas.CurrentVisit(patient_id=waiting["id"])
+    start_of_day = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today = find_one(
+        db,
+        patients,
+        patients.c.user_id == current_user["id"],
+        patients.c.created_at >= start_of_day,
+        order_by=[patients.c.created_at.desc(), patients.c.id.desc()],
+    )
+    return schemas.CurrentVisit(patient_id=today["id"] if today else None)
+
+
 @router.get("/status/{id}", response_model=schemas.QueuePatient)
 def get_status(id: int, db=DB, current_user: dict = Depends(get_current_user)):
     patient = _get_visible_patient(db, id, current_user)
@@ -108,6 +136,17 @@ def get_live_status(id: int, db=DB, current_user: dict = Depends(get_current_use
     )
     eta = compute_patient_eta_minutes(db, patient)
     avg_service = int(round(estimate_next_service_minutes(db, patient["doctor_id"])))
+    own_token = find_active_token(db, patient["id"]) or find_one(
+        db, opd_tokens, opd_tokens.c.patient_id == patient["id"], order_by=[opd_tokens.c.id.desc()]
+    )
+    serving_token = find_one(
+        db,
+        opd_tokens,
+        opd_tokens.c.doctor_id == patient["doctor_id"],
+        opd_tokens.c.status == models.OpdTokenStatusEnum.IN_PROGRESS,
+        order_by=[opd_tokens.c.called_at.desc(), opd_tokens.c.id.desc()],
+    )
+    doctor = find_one(db, users, users.c.id == patient["doctor_id"])
     return schemas.LiveQueueStatus(
         patient=map_queue_patient(
             db,
@@ -119,6 +158,10 @@ def get_live_status(id: int, db=DB, current_user: dict = Depends(get_current_use
         current_token_queue_number=1 if now_serving else None,
         waiting_count=len(estimates),
         doctor_average_service_minutes=avg_service,
+        token_number=own_token["token_number"] if own_token else None,
+        token_status=own_token["status"] if own_token else None,
+        now_serving_token_number=serving_token["token_number"] if serving_token else None,
+        doctor_name=doctor["name"] if doctor else None,
     )
 
 

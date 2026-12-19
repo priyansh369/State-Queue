@@ -303,12 +303,22 @@ class UpdateDoctorAvailability(BaseModel):
     is_available: bool
 
 
+class CurrentVisit(BaseModel):
+    patient_id: Optional[int] = None
+
+
 class LiveQueueStatus(BaseModel):
     patient: QueuePatient
     current_token_id: Optional[int]
     current_token_queue_number: Optional[int]
     waiting_count: int
     doctor_average_service_minutes: int
+    # The patient's own OPD token number: what the waiting-room TV calls out.
+    token_number: Optional[int] = None
+    token_status: Optional[str] = None
+    # Token the doctor is seeing right now, as shown on the TV.
+    now_serving_token_number: Optional[int] = None
+    doctor_name: Optional[str] = None
 
 
 class AuditLogOut(BaseModel):
@@ -339,12 +349,24 @@ class OpdTokenOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PublicToken(BaseModel):
+    """A token as the public waiting-room TV may show it: no full name, no ids."""
+
+    token_number: int
+    display_name: str
+    status: str
+    priority: str = "normal"
+    estimated_wait_minutes: Optional[int] = None
+
+
 class WaitingScreenSummary(BaseModel):
     doctor_id: int
     doctor_name: str
-    now_serving: Optional[OpdTokenOut]
-    next_token: Optional[OpdTokenOut]
-    upcoming_tokens: list[OpdTokenOut]
+    now_serving: Optional[PublicToken]
+    next_token: Optional[PublicToken]
+    upcoming_tokens: list[PublicToken]
+    waiting_count: int = 0
+    average_service_minutes: int = 0
     refreshed_at: datetime
 
 

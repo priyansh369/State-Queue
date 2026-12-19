@@ -15,10 +15,13 @@ from services.opd import (
     call_next_waiting_token,
     complete_token,
     create_opd_token,
+    count_waiting_tokens,
     list_doctor_tokens,
+    public_display_name,
     waiting_screen_summary,
 )
 from services.visits import complete_visit, start_visit
+from ml_engine import compute_queue_estimates, estimate_next_service_minutes
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
 
@@ -194,6 +197,7 @@ def get_waiting_screen(
     doctor_id: int,
     db=DB,
 ):
+    """Public (no login): feeds the waiting-room TV, so names are shortened and no ids are sent."""
     try:
         doctor, now_serving, next_token, upcoming = waiting_screen_summary(
             db,
@@ -203,12 +207,39 @@ def get_waiting_screen(
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
 
+    shown = [t for t in [now_serving, *upcoming] if t]
+    patient_rows = {}
+    if shown:
+        patient_rows = {
+            r.id: r
+            for r in db.execute(
+                select(patients.c.id, patients.c.name, patients.c.priority).where(
+                    patients.c.id.in_({t["patient_id"] for t in shown})
+                )
+            )
+        }
+    eta_by_patient = {e.patient["id"]: e.eta_minutes for e in compute_queue_estimates(db, doctor_id)}
+
+    def public(token: dict | None, with_eta: bool = True) -> schemas.PublicToken | None:
+        if not token:
+            return None
+        row = patient_rows.get(token["patient_id"])
+        return schemas.PublicToken(
+            token_number=token["token_number"],
+            display_name=public_display_name(row.name if row else None),
+            status=token["status"],
+            priority=(row.priority if row else None) or models.PriorityEnum.NORMAL,
+            estimated_wait_minutes=eta_by_patient.get(token["patient_id"]) if with_eta else None,
+        )
+
     return schemas.WaitingScreenSummary(
         doctor_id=doctor["id"],
         doctor_name=doctor["name"],
-        now_serving=_to_token_out(db, now_serving) if now_serving else None,
-        next_token=_to_token_out(db, next_token) if next_token else None,
-        upcoming_tokens=_tokens_out(db, upcoming),
+        now_serving=public(now_serving, with_eta=False),
+        next_token=public(next_token),
+        upcoming_tokens=[public(t) for t in upcoming],
+        waiting_count=count_waiting_tokens(db, doctor_id=doctor_id),
+        average_service_minutes=int(round(estimate_next_service_minutes(db, doctor_id))),
         refreshed_at=datetime.utcnow(),
     )
 

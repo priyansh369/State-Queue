@@ -56,7 +56,7 @@ export function disableAlerts() {
   localStorage.setItem(PREF_KEY, "off");
 }
 
-function unlockSound() {
+export function unlockSound() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -67,7 +67,7 @@ function unlockSound() {
   }
 }
 
-function chime(times) {
+export function chime(times) {
   try {
     unlockSound();
     if (!audioCtx || audioCtx.state !== "running") return;
@@ -155,7 +155,7 @@ function readFired() {
 
 // Fires the alert for this stage once per patient. Returns the message shown,
 // or null if nothing was due.
-export function alertForTurn(patient, doctorName) {
+export function alertForTurn(patient, doctorName, tokenNumber) {
   const stage = turnStage(patient);
   if (!stage || !alertsEnabled()) return null;
 
@@ -170,7 +170,7 @@ export function alertForTurn(patient, doctorName) {
     stage === "now"
       ? {
           title: "It's your turn",
-          body: `Please go to ${doctorName || "the doctor"}'s room now. Queue #${patient.queue_number}.`,
+          body: `Please go to ${doctorName || "the doctor"}'s room now.${tokenNumber ? ` Token ${tokenNumber}.` : ""}`,
         }
       : {
           title: "Your turn is near",

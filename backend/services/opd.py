@@ -134,7 +134,13 @@ def waiting_screen_summary(
     doctor_id: int,
     limit_upcoming: int = 10,
 ) -> tuple[dict, dict | None, dict | None, list[dict]]:
-    doctor = find_one(db, users, users.c.id == doctor_id, users.c.role == models.UserRoleEnum.DOCTOR)
+    doctor = find_one(
+        db,
+        users,
+        users.c.id == doctor_id,
+        users.c.role == models.UserRoleEnum.DOCTOR,
+        users.c.account_status == models.AccountStatusEnum.ACTIVE,
+    )
     if not doctor:
         raise ValueError("Doctor not found")
 
@@ -148,3 +154,25 @@ def waiting_screen_summary(
     waiting_tokens = waiting_tokens_in_queue_order(db, doctor_id=doctor_id, limit=max(1, limit_upcoming))
     next_token = waiting_tokens[0] if waiting_tokens else None
     return doctor, now_serving, next_token, waiting_tokens
+
+
+def count_waiting_tokens(db, *, doctor_id: int) -> int:
+    return int(
+        db.execute(
+            select(func.count())
+            .select_from(opd_tokens)
+            .where(
+                opd_tokens.c.doctor_id == doctor_id,
+                opd_tokens.c.status == models.OpdTokenStatusEnum.WAITING,
+            )
+        ).scalar_one()
+    )
+
+
+def public_display_name(name: str | None) -> str:
+    """'Asha Mehta' -> 'Asha M.' so a public screen never shows full names."""
+    parts = (name or "").split()
+    if not parts:
+        return "Patient"
+    first = parts[0][:14]
+    return f"{first} {parts[-1][0].upper()}." if len(parts) > 1 else first

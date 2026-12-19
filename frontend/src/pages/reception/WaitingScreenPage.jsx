@@ -1,127 +1,74 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Link } from "react-router-dom";
 import { Select } from "../../components/common/FormControls";
+import Icon from "../../components/common/Icon";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
-import { subscribeQueueUpdates } from "../../utils/realtime";
+import QueueBoard from "../../components/queue/QueueBoard";
 import api from "../../utils/api";
 
-const REFRESH_MS = 5000;
-
+// Reception's preview of the waiting-room TV, with the link to open on the TV.
 export default function WaitingScreenPage() {
-  const [isLoading, setIsLoading] = useState(true);
-  const [doctors, setDoctors] = useState([]);
+  const [doctors, setDoctors] = useState(null);
   const [doctorId, setDoctorId] = useState("");
-  const [screen, setScreen] = useState(null);
-  const shownErrorRef = useRef(false);
+
+  useEffect(() => {
+    api
+      .get("/auth/doctors")
+      .then((response) => {
+        const rows = response.data || [];
+        setDoctors(rows);
+        if (rows.length) setDoctorId(String(rows[0].id));
+      })
+      .catch((error) => {
+        setDoctors([]);
+        toast.error(error?.response?.data?.error?.message || "Failed to load doctors");
+      });
+  }, []);
 
   const doctorOptions = useMemo(
-    () => doctors.map((doctor) => ({ value: String(doctor.id), label: doctor.name })),
+    () => (doctors || []).map((doctor) => ({ value: String(doctor.id), label: doctor.name })),
     [doctors]
   );
 
-  const loadDoctors = async () => {
-    const response = await api.get("/auth/doctors");
-    const rows = response.data || [];
-    setDoctors(rows);
-    if (!doctorId && rows.length) setDoctorId(String(rows[0].id));
-  };
-
-  const loadScreen = async (selectedDoctorId, initial = false) => {
-    if (!selectedDoctorId) return;
-    if (initial) setIsLoading(true);
+  const tvLink = `${window.location.origin}/waiting-screen/${doctorId}`;
+  const copyLink = async () => {
     try {
-      const response = await api.get(`/tokens/waiting-screen/${Number(selectedDoctorId)}`);
-      setScreen(response.data);
-      shownErrorRef.current = false;
-    } catch (error) {
-      if (!shownErrorRef.current) {
-        toast.error(error?.response?.data?.error?.message || "Failed to load waiting screen");
-        shownErrorRef.current = true;
-      }
-    } finally {
-      setIsLoading(false);
+      await navigator.clipboard.writeText(tvLink);
+      toast.success("Link copied. Open it on the waiting-room TV.");
+    } catch {
+      toast.error("Couldn't copy. Select the link and copy it instead.");
     }
   };
 
-  useEffect(() => {
-    (async () => {
-      try {
-        await loadDoctors();
-      } catch (error) {
-        toast.error(error?.response?.data?.error?.message || "Failed to load doctors");
-        setIsLoading(false);
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (!doctorId) return;
-    loadScreen(doctorId, true);
-    const timer = setInterval(() => loadScreen(doctorId), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [doctorId]);
-
-  useEffect(() => {
-    if (!doctorId) return undefined;
-    const unsubscribe = subscribeQueueUpdates((event) => {
-      if (event?.type === "appointment_update" || event?.type === "queue_update") {
-        loadScreen(doctorId);
-      }
-    });
-    return () => unsubscribe();
-  }, [doctorId]);
-
-  if (isLoading) return <LoadingSpinner label="Loading waiting screen..." />;
+  if (doctors === null) return <LoadingSpinner label="Loading waiting screen..." />;
 
   return (
-    <div className="panel waiting-screen-wrap">
-      <div className="row-between">
-        <h2>Waiting Screen</h2>
-        <div style={{ width: 300, display: "flex", gap: 10, alignItems: "end" }}>
-          <div style={{ flex: 1 }}>
+    <div className="panel">
+      <div className="row-between waiting-screen-toolbar">
+        <div>
+          <h2>Waiting Screen</h2>
+          <p className="muted">This is what patients see on the waiting-room TV. Names are shortened for privacy.</p>
+        </div>
+        {doctorOptions.length ? (
+          <div className="waiting-screen-actions">
             <Select label="Doctor" value={doctorId} onChange={setDoctorId} options={doctorOptions} />
+            <button type="button" className="secondary-btn" onClick={copyLink}>
+              Copy TV link
+            </button>
+            <a className="primary-btn" href={tvLink} target="_blank" rel="noreferrer">
+              <Icon name="screen" size={16} /> Open TV view
+            </a>
           </div>
-          <Link className="secondary-btn" to={`/waiting-screen/${doctorId}`} target="_blank" rel="noreferrer">
-            Open TV View
-          </Link>
-        </div>
+        ) : null}
       </div>
 
-      <div className="waiting-screen-board">
-        <div className="waiting-screen-header">
-          <h1>{screen?.doctor_name || "Doctor"}</h1>
-          <p>Auto refresh: every 5 seconds</p>
+      {doctorId ? (
+        <QueueBoard doctorId={doctorId} />
+      ) : (
+        <div className="card">
+          <p>No doctors are available right now. A doctor's queue appears here once they're available.</p>
         </div>
-
-        <div className="waiting-screen-metrics">
-          <div className="waiting-metric">
-            <span className="waiting-metric-label">Now Serving</span>
-            <span className="waiting-metric-value">
-              {screen?.now_serving ? `Token ${screen.now_serving.token_number}` : "-"}
-            </span>
-          </div>
-          <div className="waiting-metric">
-            <span className="waiting-metric-label">Next Token</span>
-            <span className="waiting-metric-value">
-              {screen?.next_token ? `Token ${screen.next_token.token_number}` : "-"}
-            </span>
-          </div>
-        </div>
-
-        <div className="waiting-upcoming">
-          <h3>Upcoming Tokens</h3>
-          <div className="waiting-upcoming-list">
-            {(screen?.upcoming_tokens || []).map((token) => (
-              <div className="waiting-upcoming-item" key={token.id}>
-                <span className="waiting-upcoming-token">#{token.token_number}</span>
-                <span className="waiting-upcoming-name">{token.patient_name || "Patient"}</span>
-              </div>
-            ))}
-            {!screen?.upcoming_tokens?.length ? <div className="waiting-empty">No upcoming tokens</div> : null}
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

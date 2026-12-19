@@ -33,6 +33,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     setToken(null);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem("smarthospital_patient_id");
   };
 
   const logout = (reason = "Logged out") => {
@@ -80,10 +81,6 @@ export function AuthProvider({ children }) {
     if (restored) {
       setUser(restored.user);
       setToken(restored.token);
-      if (restored.role === "patient") {
-        // Reset patient queue session on app re-entry so dashboard starts clean.
-        localStorage.removeItem("smarthospital_patient_id");
-      }
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
@@ -113,10 +110,8 @@ export function AuthProvider({ children }) {
     const u = { id: user_id, role: restoredRole, name, email };
     setUser(u);
     setToken(access_token);
-    if (restoredRole === "patient") {
-      // Start with no active queue context on each fresh login.
-      localStorage.removeItem("smarthospital_patient_id");
-    }
+    // The patient dashboard looks up this account's current visit itself.
+    localStorage.removeItem("smarthospital_patient_id");
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: access_token, refreshToken: refresh_token, role: restoredRole, user: u })

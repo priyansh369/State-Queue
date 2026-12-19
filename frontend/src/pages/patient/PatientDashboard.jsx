@@ -89,6 +89,8 @@ function TurnAlertsCard() {
 }
 
 const REFRESH_INTERVAL = 30000;
+// Read by the notification bell to pick out this patient's updates.
+const PATIENT_ID_KEY = "smarthospital_patient_id";
 
 export default function PatientDashboard({ showBooking }) {
   const [form, setForm] = useState({
@@ -138,14 +140,18 @@ export default function PatientDashboard({ showBooking }) {
     if (background) setIsRefreshing(true);
     else setIsLoading(true);
     try {
-      const storedPatientId = localStorage.getItem("smarthospital_patient_id");
-      const patientId = Number(storedPatientId);
+      // The server knows which visit this account is waiting on, so the queue
+      // status survives reloads and works on any device.
+      const current = await api.get("/patient/current");
+      const patientId = Number(current.data?.patient_id);
       if (!Number.isFinite(patientId) || patientId <= 0) {
+        localStorage.removeItem(PATIENT_ID_KEY);
         setCurrentStatus(null);
         setLive(null);
         setAppointments([]);
         return;
       }
+      localStorage.setItem(PATIENT_ID_KEY, String(patientId));
       await Promise.all([loadLiveStatus(patientId), loadAppointments(patientId)]);
     } catch (error) {
       toast.error(error?.response?.data?.error?.message || "Failed to refresh patient data");
@@ -198,7 +204,8 @@ export default function PatientDashboard({ showBooking }) {
     return () => unsubscribe();
   }, [currentStatus?.id]);
 
-  const doctorName = doctors.find((d) => d.value === String(currentStatus?.doctor_id))?.label;
+  const doctorName =
+    live?.doctor_name || doctors.find((d) => d.value === String(currentStatus?.doctor_id))?.label;
 
   useEffect(() => {
     registerAlertWorker();
@@ -206,9 +213,9 @@ export default function PatientDashboard({ showBooking }) {
 
   // Alert once when the patient gets close to the front, and again at their turn.
   useEffect(() => {
-    const alert = alertForTurn(currentStatus, doctorName);
+    const alert = alertForTurn(currentStatus, doctorName, live?.token_number);
     if (alert) toast(`${alert.title}. ${alert.body}`, { icon: "🔔", duration: 10000, id: `turn-${alert.stage}` });
-  }, [currentStatus?.id, currentStatus?.status, currentStatus?.queue_number, doctorName]);
+  }, [currentStatus?.id, currentStatus?.status, currentStatus?.queue_number, doctorName, live?.token_number]);
 
   const handleBook = async (event) => {
     event.preventDefault();
@@ -225,7 +232,6 @@ export default function PatientDashboard({ showBooking }) {
       };
       const response = await api.post("/patient/book", payload);
       toast.success(`Booked successfully with queue #${response.data.queue_number}`);
-      localStorage.setItem("smarthospital_patient_id", String(response.data.id));
       setForm({
         name: "",
         age: "",
@@ -323,37 +329,65 @@ export default function PatientDashboard({ showBooking }) {
 
       {showBooking ? <h3 className="section-heading">Your queue status</h3> : null}
       <TurnBanner patient={currentStatus} doctorName={doctorName} />
-      {isWaiting ? <TurnAlertsCard /> : null}
+      {currentStatus ? (
+        <div className="visit-strip">
+          <div className="visit-token">
+            <span>Your token</span>
+            <strong>{live?.token_number ?? "-"}</strong>
+          </div>
+          <div className="visit-meta">
+            <span className="visit-doctor">{doctorName || "Doctor"}</span>
+            <span className={`status-pill status-${String(currentStatus.status || "").toLowerCase()}`}>
+              {live?.token_status === "in_progress" ? "With the doctor" : formatStatus(currentStatus.status)}
+            </span>
+          </div>
+          <a
+            className="secondary-btn visit-screen-link"
+            href={`/waiting-screen/${currentStatus.doctor_id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="screen" size={16} /> Waiting-room screen
+          </a>
+        </div>
+      ) : (
+        <div className="card visit-empty">
+          <h3>No visit in progress</h3>
+          <p>
+            {showBooking
+              ? "Book an appointment above and your token will appear here."
+              : "Book an appointment to get a token and follow the queue live."}
+          </p>
+        </div>
+      )}
       <div className="stat-grid patient-stats">
-        <StatCard label="Queue Number" value={currentStatus ? currentStatus.queue_number : "-"} />
-        <StatCard label="Status" value={currentStatus ? currentStatus.status : "-"} />
         <StatCard
-          label="Estimated Wait"
+          label="People ahead"
+          value={isWaiting ? Math.max(0, Number(currentStatus.queue_number) - 1) : "-"}
+        />
+        <StatCard
+          label="Now serving"
+          value={live?.now_serving_token_number != null ? `Token ${live.now_serving_token_number}` : "-"}
+        />
+        <StatCard
+          label="Estimated wait"
           value={
-            currentStatus
-              ? formatWait(
-                  currentStatus.estimated_wait_minutes * 60,
-                  currentStatus.estimated_wait_minutes,
-                  "down",
-                  isWaiting
-                )
-              : "0:00"
+            isWaiting
+              ? formatWait(currentStatus.estimated_wait_minutes * 60, currentStatus.estimated_wait_minutes, "down", true)
+              : "-"
           }
         />
         <StatCard
-          label="Waiting Time"
+          label="Waiting for"
           value={
             currentStatus
               ? formatWait(currentStatus.waiting_seconds, currentStatus.waiting_minutes, "up", isWaiting)
-              : "0:00"
+              : "-"
           }
         />
-        <StatCard
-          label="Now Serving"
-          value={live?.current_token_queue_number != null ? live.current_token_queue_number : "-"}
-        />
-        <StatCard label="Total Waiting (Doctor)" value={live?.waiting_count ?? "-"} />
       </div>
+
+      {isWaiting ? <TurnAlertsCard /> : null}
 
       <div className="card mt-lg">
         <h3>Appointments</h3>
