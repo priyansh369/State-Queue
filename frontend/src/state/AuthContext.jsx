@@ -1,21 +1,10 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import api from "../utils/api";
+import api, { readStoredAuth, SESSION_ENDED_EVENT, STORAGE_KEY, TOKENS_REFRESHED_EVENT } from "../utils/api";
 import { decodeJwt } from "../utils/jwt";
 
-const STORAGE_KEY = "smarthospital_auth";
 const AuthContext = createContext(null);
-
-function readStoredAuth() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
 
 function buildUserFromSession(stored) {
   if (!stored?.token) return null;
@@ -39,14 +28,51 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
-  const logout = (reason = "Logged out") => {
+  // Clear this browser's login state (no server call).
+  const clearLocal = () => {
     setUser(null);
     setToken(null);
     localStorage.removeItem(STORAGE_KEY);
-    delete api.defaults.headers.common.Authorization;
+  };
+
+  const logout = (reason = "Logged out") => {
+    const refreshToken = readStoredAuth()?.refreshToken;
+    clearLocal();
+    // End the session on the server too, so the tokens can't be reused.
+    if (refreshToken) api.post("/auth/logout", { refresh_token: refreshToken }).catch(() => {});
     if (reason) toast(reason);
     navigate("/login", { replace: true });
   };
+
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+
+  useEffect(() => {
+    // The API client could not renew the session (signed out elsewhere, disabled, expired).
+    const onEnded = (event) => {
+      if (!readStoredAuth()) return;
+      clearLocal();
+      toast.error(event.detail?.message || "Your session has ended. Please sign in again.", { id: "session-ended" });
+      navigateRef.current("/login", { replace: true });
+    };
+    const onRefreshed = (event) => setToken(event.detail?.token || null);
+    // Signed out in another tab.
+    const onStorage = (event) => {
+      if (event.key === STORAGE_KEY && !event.newValue) {
+        setUser(null);
+        setToken(null);
+        navigateRef.current("/login", { replace: true });
+      }
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    window.addEventListener(TOKENS_REFRESHED_EVENT, onRefreshed);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+      window.removeEventListener(TOKENS_REFRESHED_EVENT, onRefreshed);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     const stored = readStoredAuth();
@@ -62,6 +88,7 @@ export function AuthProvider({ children }) {
         STORAGE_KEY,
         JSON.stringify({
           token: restored.token,
+          refreshToken: stored.refreshToken,
           role: restored.role,
           user: restored.user,
         })
@@ -72,20 +99,12 @@ export function AuthProvider({ children }) {
     setIsInitializing(false);
   }, []);
 
-  useEffect(() => {
-    if (token) {
-      api.defaults.headers.common.Authorization = `Bearer ${token}`;
-    } else {
-      delete api.defaults.headers.common.Authorization;
-    }
-  }, [token]);
-
   const login = async (email, password) => {
     const formData = new FormData();
     formData.append("username", email);
     formData.append("password", password);
     const res = await api.post("/auth/login", formData);
-    const { access_token, user_id, role, name } = res.data;
+    const { access_token, refresh_token, user_id, role, name } = res.data;
     const decoded = decodeJwt(access_token);
     if (!decoded?.sub || !decoded?.role || decoded.role !== role) {
       throw new Error("Invalid token payload");
@@ -100,7 +119,7 @@ export function AuthProvider({ children }) {
     }
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ token: access_token, role: restoredRole, user: u })
+      JSON.stringify({ token: access_token, refreshToken: refresh_token, role: restoredRole, user: u })
     );
     toast.success("Logged in");
     return u;

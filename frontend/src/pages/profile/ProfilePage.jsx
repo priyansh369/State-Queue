@@ -26,6 +26,19 @@ export default function ProfilePage() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [saving, setSaving] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOutEverywhere = async () => {
+    if (!window.confirm("Sign out on every device, including this one?")) return;
+    try {
+      setSigningOut(true);
+      await api.post("/auth/logout-all");
+      logout("Signed out on all devices");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not sign out other devices"));
+      setSigningOut(false);
+    }
+  };
 
   const fillForm = (data) => setForm({ name: data.name, email: data.email, password: "" });
 
@@ -180,6 +193,21 @@ export default function ProfilePage() {
               <strong>Forgot your password?</strong>
               <span>Reception can give you a one-time reset code.</span>
             </div>
+          </div>
+          <div className="profile-row">
+            <span className="profile-row-icon">
+              <Icon name="screen" size={18} />
+            </span>
+            <div className="profile-row-text">
+              <strong>Devices</strong>
+              <span>
+                Signed in on {profile.active_sessions || 1} device{(profile.active_sessions || 1) === 1 ? "" : "s"}.
+                Lost a phone? Sign out everywhere.
+              </span>
+            </div>
+            <button type="button" className="secondary-btn" onClick={signOutEverywhere} disabled={signingOut}>
+              {signingOut ? "Signing out..." : "Sign out everywhere"}
+            </button>
           </div>
           <div className="profile-row">
             <span className="profile-row-icon">

@@ -7,7 +7,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from auth_utils import decode_access_token
+from fastapi.concurrency import run_in_threadpool
+
+from auth_utils import resolve_socket_identity
 from database import ensure_schema, ping_database
 from websocket_manager import manager
 from routers import admin, auth, patient, doctor, reception, tokens
@@ -67,6 +69,7 @@ async def http_exception_handler(_: Request, exc: HTTPException):
                 "code": exc.status_code,
             }
         },
+        headers=getattr(exc, "headers", None),  # e.g. Retry-After, WWW-Authenticate
     )
 
 
@@ -147,7 +150,8 @@ async def websocket_endpoint(websocket: WebSocket):
             except ValueError:
                 continue
             if isinstance(message, dict) and message.get("type") == "auth":
-                claims = decode_access_token(str(message.get("token") or ""))
+                # Checks the session and account too, so a signed-out or disabled user gets only public data.
+                claims = await run_in_threadpool(resolve_socket_identity, str(message.get("token") or ""))
                 await manager.identify(
                     websocket,
                     user_id=(claims or {}).get("user_id"),

@@ -2440,3 +2440,14 @@ button.header-avatar:focus-visible {
     width: 100%;
   }
 }
+
+.status-cell {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.status-locked {
+  background: var(--danger-100);
+  color: var(--danger-700);
+}

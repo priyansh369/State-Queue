@@ -90,6 +90,9 @@ users = Table(
     Column("reset_issued_by", Integer),
     # Staff (doctor/receptionist) sign-ups start "pending" until an admin approves them.
     Column("account_status", String(20), nullable=False, server_default=text("'active'")),
+    # Wrong-password lockout (see routers/auth.py login).
+    Column("failed_login_count", Integer, nullable=False, server_default=text("0")),
+    Column("locked_until", DateTime),
     CheckConstraint("role IN ('patient', 'doctor', 'receptionist', 'admin')", name="users_role_check"),
     CheckConstraint(
         "account_status IN ('active', 'pending', 'disabled')", name="users_account_status_check"
@@ -172,10 +175,30 @@ opd_tokens = Table(
 )
 
 
+# One row per sign-in. The refresh token is "<id>.<secret>"; only a hash of the
+# secret is stored. Renewing replaces the row with a new one in the same family,
+# so a stolen, already-used refresh token can be detected (see auth_utils).
+sessions = Table(
+    "sessions",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("family_id", String(36), nullable=False, index=True),
+    Column("secret_hash", String(64), nullable=False),
+    Column("user_agent", String(200)),
+    Column("created_at", DateTime, nullable=False),
+    Column("last_used_at", DateTime, nullable=False),
+    Column("expires_at", DateTime, nullable=False),
+    Column("revoked_at", DateTime),
+    Column("replaced_by", Integer),
+)
+
 # Columns added after the first release. create_all() only creates missing
 # tables, so existing databases get these through idempotent ALTERs.
 _UPGRADES = (
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR(20) NOT NULL DEFAULT 'active'",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_count INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP WITHOUT TIME ZONE",
     """
     DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_account_status_check') THEN

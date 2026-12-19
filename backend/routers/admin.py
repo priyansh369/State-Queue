@@ -4,8 +4,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 
 import models, schemas
-from auth_utils import require_role
-from database import DB, find_all, find_one, users
+from auth_utils import require_role, revoke_user_sessions
+from database import DB, find_all, find_one, update_returning, users
 from services.hospital import write_audit_log
 from sqlalchemy import case, delete, update
 
@@ -90,6 +90,7 @@ def reject_user(user_id: int, db=DB, admin: dict = ADMIN_ONLY):
 def disable_user(user_id: int, db=DB, admin: dict = ADMIN_ONLY):
     user = _target(db, user_id, admin)
     updated = _set_status(db, user, models.AccountStatusEnum.DISABLED, {models.AccountStatusEnum.ACTIVE})
+    revoke_user_sessions(db, user["id"])
     write_audit_log(db, user_id=admin["id"], action=f"ACCOUNT_DISABLED:{user['id']}")
     return updated
 
@@ -99,4 +100,15 @@ def enable_user(user_id: int, db=DB, admin: dict = ADMIN_ONLY):
     user = _target(db, user_id, admin)
     updated = _set_status(db, user, models.AccountStatusEnum.ACTIVE, {models.AccountStatusEnum.DISABLED})
     write_audit_log(db, user_id=admin["id"], action=f"ACCOUNT_ENABLED:{user['id']}")
+    return updated
+
+
+@router.post("/users/{user_id}/unlock", response_model=schemas.AdminUserOut)
+def unlock_user(user_id: int, db=DB, admin: dict = ADMIN_ONLY):
+    """Clear a wrong-password lock before it runs out."""
+    user = find_one(db, users, users.c.id == user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    updated = update_returning(db, users, {"failed_login_count": 0, "locked_until": None}, users.c.id == user_id)
+    write_audit_log(db, user_id=admin["id"], action=f"ACCOUNT_UNLOCKED:{user_id}")
     return updated

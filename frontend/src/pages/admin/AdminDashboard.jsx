@@ -16,6 +16,11 @@ function errorMessage(error, fallback) {
   return error?.response?.data?.error?.message || fallback;
 }
 
+function lockedUntil(account) {
+  const until = parseApiDate(account.locked_until);
+  return until && until > new Date() ? until : null;
+}
+
 function joined(value) {
   const date = parseApiDate(value);
   return date ? date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "-";
@@ -46,10 +51,13 @@ export default function AdminDashboard() {
     if (action === "reject" && !window.confirm(`Reject and remove the sign-up from ${account.name}?`)) return;
     if (action === "disable" && !window.confirm(`Disable ${account.name}? They will be signed out and can't log in.`))
       return;
+
     try {
       setBusyId(account.id);
       await api.post(`/admin/users/${account.id}/${action}`);
-      const done = { approve: "approved", reject: "rejected", disable: "disabled", enable: "enabled" }[action];
+      const done = { approve: "approved", reject: "rejected", disable: "disabled", enable: "enabled", unlock: "unlocked" }[
+        action
+      ];
       toast.success(`${account.name} ${done}`);
     } catch (error) {
       toast.error(errorMessage(error, "Action failed"));
@@ -174,7 +182,22 @@ export default function AdminDashboard() {
               key: "status",
               title: "Status",
               dataIndex: "account_status",
-              render: (v) => <span className={`status-pill ${STATUS_STYLE[v] || ""}`}>{v}</span>,
+              render: (v, a) => {
+                const until = lockedUntil(a);
+                return (
+                  <span className="status-cell">
+                    <span className={`status-pill ${STATUS_STYLE[v] || ""}`}>{v}</span>
+                    {until ? (
+                      <span
+                        className="status-pill status-locked"
+                        title={`Too many wrong passwords. Unlocks at ${until.toLocaleTimeString()}`}
+                      >
+                        locked
+                      </span>
+                    ) : null}
+                  </span>
+                );
+              },
             },
             { key: "joined", title: "Joined", dataIndex: "created_at", render: joined },
             {
@@ -182,6 +205,18 @@ export default function AdminDashboard() {
               title: "",
               dataIndex: "id",
               render: (_, a) => {
+                if (lockedUntil(a)) {
+                  return (
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      disabled={busyId === a.id}
+                      onClick={() => act(a, "unlock")}
+                    >
+                      Unlock
+                    </button>
+                  );
+                }
                 if (a.role === "admin" || a.id === user?.id || a.account_status === "pending") return null;
                 return a.account_status === "disabled" ? (
                   <button

@@ -1,14 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
+from datetime import timedelta
 import logging
+import math
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 import models, schemas
 from auth_utils import (
+    LOGIN_LOCK_MINUTES,
+    LOGIN_MAX_FAILURES,
     RESET_CODE_MAX_ATTEMPTS,
-    create_access_token,
+    RefreshError,
+    end_session_by_refresh_token,
     get_current_user,
+    refresh_session,
+    revoke_user_sessions,
+    start_session,
     get_password_hash,
     inactive_account_message,
     is_bcrypt_hash,
@@ -23,6 +32,7 @@ from database import (
     find_one,
     insert_row,
     patients,
+    sessions,
     update_returning,
     update_rows,
     users,
@@ -114,28 +124,98 @@ def register_user(user_in: schemas.UserCreate, db=DB):
     }
 
 
+def _locked_error(remaining: timedelta) -> HTTPException:
+    minutes = max(1, math.ceil(remaining.total_seconds() / 60))
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=(
+            f"Too many wrong passwords. Try again in {minutes} minute{'s' if minutes != 1 else ''}, "
+            "or ask reception for a reset code."
+        ),
+        headers={"Retry-After": str(int(remaining.total_seconds()) + 1)},
+    )
+
+
+def _user_agent(request: Request) -> str | None:
+    return request.headers.get("user-agent")
+
+
 @router.post("/login", response_model=schemas.Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db=DB):
+def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db=DB):
+    now = utcnow()
     user = _find_user_by_email(db, form_data.username)
+
+    # A locked account refuses even the right password until the lock ends.
+    if user and user.get("locked_until") and user["locked_until"] > now:
+        raise _locked_error(user["locked_until"] - now)
+
     if not user or not verify_password(form_data.password, user.get("password", "")):
+        if user:
+            # Atomic +1 so parallel guesses can't slip past the limit.
+            failures, locked_until = db.execute(
+                update(users)
+                .where(users.c.id == user["id"])
+                .values(failed_login_count=users.c.failed_login_count + 1)
+                .returning(users.c.failed_login_count, users.c.locked_until)
+            ).one()
+            # A parallel guess may have locked the account after our first check.
+            if locked_until and locked_until > now:
+                db.rollback()
+                raise _locked_error(locked_until - now)
+            if failures >= LOGIN_MAX_FAILURES:
+                lock = timedelta(minutes=LOGIN_LOCK_MINUTES)
+                update_rows(db, users, {"failed_login_count": 0, "locked_until": now + lock}, users.c.id == user["id"])
+                write_audit_log(db, user_id=user["id"], action="ACCOUNT_LOCKED")
+                db.commit()  # keep the count/lock although this request fails
+                raise _locked_error(lock)
+            db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+    # Re-check the lock with the row locked: a parallel wrong guess may have just set it.
+    locked_until = db.execute(
+        select(users.c.locked_until).where(users.c.id == user["id"]).with_for_update()
+    ).scalar_one()
+    if locked_until and locked_until > now:
+        raise _locked_error(locked_until - now)
+
     # Checked only after the password, so this can't be used to probe which emails exist.
     message = inactive_account_message(user)
     if message:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=message)
 
+    changes = {}
+    if user.get("failed_login_count") or user.get("locked_until"):
+        changes.update({"failed_login_count": 0, "locked_until": None})
     if not is_bcrypt_hash(user.get("password", "")):
-        update_rows(db, users, {"password": get_password_hash(form_data.password)}, users.c.id == user["id"])
-    access_token = create_access_token({"sub": user["id"], "role": user["role"]})
-    return schemas.Token(
-        access_token=access_token,
-        user_id=user["id"],
-        role=user["role"],
-        name=user["name"],
-    )
+        changes["password"] = get_password_hash(form_data.password)
+    if changes:
+        update_rows(db, users, changes, users.c.id == user["id"])
+    return start_session(db, user, _user_agent(request))
+
+
+@router.post("/refresh", response_model=schemas.Token)
+def refresh(payload: schemas.RefreshRequest, request: Request, db=DB):
+    """Swap a refresh token for a new access + refresh token (the old refresh token stops working)."""
+    try:
+        return refresh_session(db, payload.refresh_token, _user_agent(request))
+    except RefreshError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/logout")
+def logout(payload: schemas.RefreshRequest, db=DB):
+    """End this device's session. Works even after the access token has expired."""
+    end_session_by_refresh_token(db, payload.refresh_token)
+    return {"message": "Signed out."}
+
+
+@router.post("/logout-all")
+def logout_all(db=DB, current_user: dict = Depends(get_current_user)):
+    ended = revoke_user_sessions(db, current_user["id"])
+    write_audit_log(db, user_id=current_user["id"], action="SIGNED_OUT_EVERYWHERE")
+    return {"message": "Signed out on all devices.", "sessions_ended": ended}
 
 
 def _profile(db, user: dict) -> dict:
@@ -164,6 +244,13 @@ def _profile(db, user: dict) -> dict:
         "created_at": user["created_at"],
         "activity_count": activity,
         "activity_label": label,
+        "active_sessions": count(
+            db,
+            sessions,
+            sessions.c.user_id == user["id"],
+            sessions.c.revoked_at.is_(None),
+            sessions.c.expires_at > utcnow(),
+        ),
     }
 
 
@@ -267,9 +354,16 @@ def reset_password(payload: schemas.CodePasswordReset, db=DB):
     update_rows(
         db,
         users,
-        {"password": get_password_hash(payload.new_password), **_CLEAR_RESET},
+        {
+            "password": get_password_hash(payload.new_password),
+            "failed_login_count": 0,
+            "locked_until": None,
+            **_CLEAR_RESET,
+        },
         users.c.id == user["id"],
     )
+    # Whoever knew the old password is signed out everywhere.
+    revoke_user_sessions(db, user["id"])
     write_audit_log(db, user_id=user["id"], action="PASSWORD_RESET_WITH_CODE")
     logger.info("Password reset with code for user id=%s", user["id"])
     return {"message": "Password reset. You can sign in now."}
@@ -289,5 +383,7 @@ def change_password(
         {"password": get_password_hash(payload.new_password), **_CLEAR_RESET},
         users.c.id == current_user["id"],
     )
+    # Keep this device signed in; sign out every other one.
+    revoke_user_sessions(db, current_user["id"], keep_session_id=current_user.get("session_id"))
     write_audit_log(db, user_id=current_user["id"], action="PASSWORD_CHANGED")
     return {"message": "Password changed."}

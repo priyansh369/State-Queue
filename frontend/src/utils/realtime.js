@@ -1,10 +1,4 @@
-function storedToken() {
-  try {
-    return JSON.parse(localStorage.getItem("smarthospital_auth") || "null")?.token || null;
-  } catch {
-    return null;
-  }
-}
+import { getFreshAccessToken, TOKENS_REFRESHED_EVENT } from "./api";
 
 // Anyone can listen (the public waiting screen does). Logged-in users identify
 // themselves right after connecting so the server can include the patient
@@ -30,11 +24,13 @@ export function subscribeQueueUpdates(onEvent) {
     const url = import.meta.env.VITE_WS_URL || "ws://127.0.0.1:8000/ws";
     ws = new WebSocket(url);
 
-    ws.onopen = () => {
+    ws.onopen = async () => {
       retry = 0;
       clearTimers();
-      const token = storedToken();
-      if (token) ws.send(JSON.stringify({ type: "auth", token }));
+      const socket = ws;
+      // The access token is short-lived: renew it first if needed.
+      const token = await getFreshAccessToken();
+      if (token && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "auth", token }));
       pingTimer = setInterval(() => {
         try {
           ws?.send("ping");
@@ -70,10 +66,18 @@ export function subscribeQueueUpdates(onEvent) {
     };
   };
 
+  // Re-identify with the new token whenever the session is renewed.
+  const onRefreshed = (event) => {
+    const token = event.detail?.token;
+    if (token && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "auth", token }));
+  };
+  window.addEventListener(TOKENS_REFRESHED_EVENT, onRefreshed);
+
   connect();
 
   return () => {
     stopped = true;
+    window.removeEventListener(TOKENS_REFRESHED_EVENT, onRefreshed);
     clearTimers();
     try {
       ws?.close();

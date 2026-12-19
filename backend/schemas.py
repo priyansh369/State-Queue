@@ -48,10 +48,16 @@ class UserOut(UserBase):
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
+    expires_in: int  # seconds until access_token expires
     user_id: int
     role: str
     name: str
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=3, max_length=200)
 
 
 class ProfileOut(BaseModel):
@@ -65,6 +71,7 @@ class ProfileOut(BaseModel):
     # Patient: visits booked. Doctor: patients seen. Others: actions in the audit log.
     activity_count: int
     activity_label: str
+    active_sessions: int = 0
 
 
 class ProfileUpdate(UserBase):
@@ -349,3 +356,4 @@ class AdminUserOut(BaseModel):
     account_status: str
     is_available: bool
     created_at: datetime
+    locked_until: Optional[datetime] = None
