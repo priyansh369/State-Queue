@@ -226,19 +226,20 @@ export default function ReceptionDashboard() {
       <div className="grid-2 mt-lg">
         <div className="card">
           <h3>Register New Patient</h3>
-          <form onSubmit={handleRegister}>
-            <TextInput label="Name" value={form.name} onChange={(value) => handleChange("name", value)} />
+          <form onSubmit={handleRegister} className="form-grid">
+            <TextInput
+              label="Patient name"
+              value={form.name}
+              onChange={(value) => handleChange("name", value)}
+            />
             <TextInput
               label="Age"
               value={form.age}
               onChange={(value) => handleChange("age", value)}
               type="number"
-            />
-            <TextInput
-              label="Contact Number"
-              value={form.contact_number}
-              onChange={(value) => handleChange("contact_number", value)}
-              placeholder="+919876543210"
+              inputMode="numeric"
+              min="0"
+              max="130"
             />
             <Select
               label="Gender"
@@ -251,9 +252,18 @@ export default function ReceptionDashboard() {
               ]}
             />
             <TextInput
-              label="Symptoms"
-              value={form.symptoms}
-              onChange={(value) => handleChange("symptoms", value)}
+              label="Contact number"
+              value={form.contact_number}
+              onChange={(value) => handleChange("contact_number", value)}
+              placeholder="+919876543210"
+              type="tel"
+              inputMode="tel"
+            />
+            <Select
+              label="Doctor"
+              value={form.doctor_id}
+              onChange={(value) => handleChange("doctor_id", value)}
+              options={doctorOptions}
             />
             <Select
               label="Priority"
@@ -264,13 +274,19 @@ export default function ReceptionDashboard() {
                 { value: "emergency", label: "Emergency" },
               ]}
             />
-            <Select
-              label="Doctor"
-              value={form.doctor_id}
-              onChange={(value) => handleChange("doctor_id", value)}
-              options={doctorOptions}
-            />
-            <button className="primary-btn">Register</button>
+            <div className="form-group form-span-2">
+              <label htmlFor="register-symptoms">Symptoms</label>
+              <textarea
+                id="register-symptoms"
+                rows={2}
+                value={form.symptoms}
+                onChange={(e) => handleChange("symptoms", e.target.value)}
+                placeholder="e.g. fever and cough for 3 days"
+              />
+            </div>
+            <div className="form-span-2 form-submit">
+              <button className="primary-btn">Register patient</button>
+            </div>
           </form>
         </div>
 

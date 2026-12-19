@@ -2230,3 +2230,85 @@ button.header-avatar:focus-visible {
     min-width: 0;
   }
 }
+
+/* ------------------------------------------------------------------
+   Two-column forms (patient booking)
+   ------------------------------------------------------------------ */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-4);
+}
+
+.form-span-2 {
+  grid-column: 1 / -1;
+}
+
+.form-group textarea {
+  min-height: 92px;
+  resize: vertical;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-300);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink-900);
+  background: var(--surface-0);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-group textarea::placeholder {
+  color: var(--ink-400);
+}
+
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--brand-500);
+  box-shadow: var(--ring);
+}
+
+.form-submit {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.form-submit .primary-btn {
+  min-width: 200px;
+  height: 44px;
+}
+
+.booking-card .booking-intro {
+  margin-top: calc(-1 * var(--space-2));
+  margin-bottom: var(--space-5);
+  color: var(--ink-500);
+}
+
+.section-heading {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+
+@media (max-width: 640px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-submit .primary-btn {
+    width: 100%;
+  }
+
+  /* 16px inputs stop phones from zooming in when a field is tapped */
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    font-size: 16px;
+  }
+
+  .form-group input,
+  .form-group select {
+    height: 46px;
+  }
+}

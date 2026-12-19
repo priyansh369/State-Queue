@@ -158,88 +158,107 @@ export default function PatientDashboard({ showBooking }) {
         <h2>Patient Dashboard</h2>
         {isRefreshing ? <LoadingSpinner label="Refreshing..." /> : null}
       </div>
-      <div className="grid-2">
-        <div className="stat-grid">
-          <StatCard label="Queue Number" value={currentStatus ? currentStatus.queue_number : "-"} />
-          <StatCard label="Status" value={currentStatus ? currentStatus.status : "-"} />
-          <StatCard
-            label="Estimated Wait"
-            value={
-              currentStatus
-                ? formatWait(
-                    currentStatus.estimated_wait_minutes * 60,
-                    currentStatus.estimated_wait_minutes,
-                    "down",
-                    isWaiting
-                  )
-                : "0:00"
-            }
-          />
-          <StatCard
-            label="Waiting Time"
-            value={
-              currentStatus
-                ? formatWait(currentStatus.waiting_seconds, currentStatus.waiting_minutes, "up", isWaiting)
-                : "0:00"
-            }
-          />
-          <StatCard
-            label="Now Serving"
-            value={live?.current_token_queue_number != null ? live.current_token_queue_number : "-"}
-          />
-          <StatCard label="Total Waiting (Doctor)" value={live?.waiting_count ?? "-"} />
-        </div>
-        {showBooking ? (
-          <div className="card">
-            <h3>Book Appointment</h3>
-            <form onSubmit={handleBook}>
-              <TextInput label="Name" value={form.name} onChange={(value) => handleChange("name", value)} />
-              <TextInput
-                label="Age"
-                value={form.age}
-                onChange={(value) => handleChange("age", value)}
-                type="number"
-              />
-              <TextInput
-                label="Contact Number"
-                value={form.contact_number}
-                onChange={(value) => handleChange("contact_number", value)}
-                placeholder="+919876543210"
-              />
-              <Select
-                label="Gender"
-                value={form.gender}
-                onChange={(value) => handleChange("gender", value)}
-                options={[
-                  { value: "male", label: "Male" },
-                  { value: "female", label: "Female" },
-                  { value: "other", label: "Other" },
-                ]}
-              />
-              <TextInput
-                label="Symptoms"
+      {showBooking ? (
+        <div className="card booking-card">
+          <h3>Book Appointment</h3>
+          <p className="booking-intro">Fill in the patient's details and choose a doctor. You'll get a queue number straight away.</p>
+          <form onSubmit={handleBook} className="form-grid">
+            <TextInput
+              label="Patient name"
+              value={form.name}
+              onChange={(value) => handleChange("name", value)}
+              autoComplete="name"
+            />
+            <TextInput
+              label="Age"
+              value={form.age}
+              onChange={(value) => handleChange("age", value)}
+              type="number"
+              inputMode="numeric"
+              min="0"
+              max="130"
+            />
+            <Select
+              label="Gender"
+              value={form.gender}
+              onChange={(value) => handleChange("gender", value)}
+              options={[
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+                { value: "other", label: "Other" },
+              ]}
+            />
+            <TextInput
+              label="Contact number"
+              value={form.contact_number}
+              onChange={(value) => handleChange("contact_number", value)}
+              placeholder="+919876543210"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+            />
+            <Select
+              label="Doctor"
+              value={form.doctor_id}
+              onChange={(value) => handleChange("doctor_id", value)}
+              options={doctors}
+            />
+            <Select
+              label="Priority"
+              value={form.priority}
+              onChange={(value) => handleChange("priority", value)}
+              options={[
+                { value: "normal", label: "Normal" },
+                { value: "emergency", label: "Emergency" },
+              ]}
+            />
+            <div className="form-group form-span-2">
+              <label htmlFor="booking-symptoms">Symptoms</label>
+              <textarea
+                id="booking-symptoms"
+                rows={3}
                 value={form.symptoms}
-                onChange={(value) => handleChange("symptoms", value)}
+                onChange={(e) => handleChange("symptoms", e.target.value)}
+                placeholder="e.g. fever and cough for 3 days"
               />
-              <Select
-                label="Priority"
-                value={form.priority}
-                onChange={(value) => handleChange("priority", value)}
-                options={[
-                  { value: "normal", label: "Normal" },
-                  { value: "emergency", label: "Emergency" },
-                ]}
-              />
-              <Select
-                label="Doctor"
-                value={form.doctor_id}
-                onChange={(value) => handleChange("doctor_id", value)}
-                options={doctors}
-              />
+            </div>
+            <div className="form-span-2 form-submit">
               <button className="primary-btn">Book Appointment</button>
-            </form>
-          </div>
-        ) : null}
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {showBooking ? <h3 className="section-heading">Your queue status</h3> : null}
+      <div className="stat-grid patient-stats">
+        <StatCard label="Queue Number" value={currentStatus ? currentStatus.queue_number : "-"} />
+        <StatCard label="Status" value={currentStatus ? currentStatus.status : "-"} />
+        <StatCard
+          label="Estimated Wait"
+          value={
+            currentStatus
+              ? formatWait(
+                  currentStatus.estimated_wait_minutes * 60,
+                  currentStatus.estimated_wait_minutes,
+                  "down",
+                  isWaiting
+                )
+              : "0:00"
+          }
+        />
+        <StatCard
+          label="Waiting Time"
+          value={
+            currentStatus
+              ? formatWait(currentStatus.waiting_seconds, currentStatus.waiting_minutes, "up", isWaiting)
+              : "0:00"
+          }
+        />
+        <StatCard
+          label="Now Serving"
+          value={live?.current_token_queue_number != null ? live.current_token_queue_number : "-"}
+        />
+        <StatCard label="Total Waiting (Doctor)" value={live?.waiting_count ?? "-"} />
       </div>
 
       <div className="card mt-lg">
