@@ -43,6 +43,18 @@ npm run dev
 
 App: `http://localhost:5173`
 
+### Tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests run the real API against PostgreSQL. They keep everything in a separate `statq_test` schema that is emptied before each test, so your own data in the database is never touched. Locally they use the database in `DATABASE_URL`, but only if it is on your machine. To use another database, set `TEST_DATABASE_URL`.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs these tests on Python 3.10 and 3.13 against a fresh Postgres 17, and builds the frontend, on every push to `main` and every pull request.
+
 ### Notes
 
 - Use **Register** to create patient/doctor/receptionist accounts. Patients can sign in at once;
