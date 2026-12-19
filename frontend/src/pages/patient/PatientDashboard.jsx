@@ -124,6 +124,27 @@ export default function PatientDashboard({ showBooking }) {
     return `${mm}:${String(ss).padStart(2, "0")}`;
   };
 
+  const loadDoctors = async ({ quiet = false } = {}) => {
+    try {
+      const response = await api.get("/auth/doctors");
+      const doctorOptions = response.data.map((doctor) => ({
+        value: String(doctor.id),
+        name: doctor.name,
+        label: doctor.availability_label ? `${doctor.name} (${doctor.availability_label})` : doctor.name,
+        disabled: !doctor.bookable,
+        doctor,
+      }));
+      setDoctors(doctorOptions);
+      const firstOpen = doctorOptions.find((opt) => !opt.disabled)?.value ?? "";
+      setForm((prev) => ({
+        ...prev,
+        doctor_id: doctorOptions.some((opt) => opt.value === prev.doctor_id && !opt.disabled) ? prev.doctor_id : firstOpen,
+      }));
+    } catch (error) {
+      if (!quiet) toast.error(error?.response?.data?.error?.message || "Failed to load doctors");
+    }
+  };
+
   const loadAppointments = async (patientId) => {
     const response = await api.get(`/patient/appointments/${patientId}`);
     setAppointments(response.data);
@@ -167,24 +188,16 @@ export default function PatientDashboard({ showBooking }) {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const response = await api.get("/auth/doctors");
-        const doctorOptions = response.data.map((doctor) => ({
-          value: String(doctor.id),
-          label: doctor.name,
-        }));
-        setDoctors(doctorOptions);
-        setForm((prev) => ({
-          ...prev,
-          doctor_id: prev.doctor_id || (doctorOptions[0]?.value ?? ""),
-        }));
-      } catch (error) {
-        toast.error(error?.response?.data?.error?.message || "Failed to load doctors");
-      }
-    })();
+    loadDoctors();
     loadCurrentPatientData();
   }, []);
+
+  // Opening and closing times pass while the page is open: keep the list fresh.
+  useEffect(() => {
+    if (!showBooking) return undefined;
+    const timer = setInterval(() => loadDoctors({ quiet: true }), 60000);
+    return () => clearInterval(timer);
+  }, [showBooking]);
 
   useEffect(() => {
     if (!currentStatus?.id) return undefined;
@@ -205,7 +218,7 @@ export default function PatientDashboard({ showBooking }) {
   }, [currentStatus?.id]);
 
   const doctorName =
-    live?.doctor_name || doctors.find((d) => d.value === String(currentStatus?.doctor_id))?.label;
+    live?.doctor_name || doctors.find((d) => d.value === String(currentStatus?.doctor_id))?.name;
 
   useEffect(() => {
     registerAlertWorker();
@@ -216,6 +229,8 @@ export default function PatientDashboard({ showBooking }) {
     const alert = alertForTurn(currentStatus, doctorName, live?.token_number);
     if (alert) toast(`${alert.title}. ${alert.body}`, { icon: "🔔", duration: 10000, id: `turn-${alert.stage}` });
   }, [currentStatus?.id, currentStatus?.status, currentStatus?.queue_number, doctorName, live?.token_number]);
+
+  const selectedDoctor = doctors.find((d) => d.value === form.doctor_id)?.doctor;
 
   const handleBook = async (event) => {
     event.preventDefault();
@@ -239,7 +254,7 @@ export default function PatientDashboard({ showBooking }) {
         contact_number: "",
         symptoms: "",
         priority: "normal",
-        doctor_id: doctors[0]?.value ?? "",
+        doctor_id: doctors.find((d) => !d.disabled)?.value ?? "",
       });
       await loadCurrentPatientData({ background: true });
     } catch (error) {
@@ -301,6 +316,19 @@ export default function PatientDashboard({ showBooking }) {
               onChange={(value) => handleChange("doctor_id", value)}
               options={doctors}
             />
+            {selectedDoctor?.runs_past_closing ? (
+              <p className="form-span-2 booking-warning" role="status">
+                <Icon name="clock" size={16} />
+                {selectedDoctor.name}'s queue is long: about {selectedDoctor.queue_wait_minutes} min, past closing time (
+                {selectedDoctor.closes_at}). You may not be seen today.
+              </p>
+            ) : null}
+            {doctors.length && !doctors.some((d) => !d.disabled) ? (
+              <p className="form-span-2 booking-warning" role="status">
+                <Icon name="clock" size={16} />
+                No doctor is taking bookings right now. Opening times are shown in the list.
+              </p>
+            ) : null}
             <Select
               label="Priority"
               value={form.priority}

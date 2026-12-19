@@ -25,6 +25,8 @@ from services.opd import create_opd_token
 from services.visits import cancel_visit, transfer_visit
 from ws_payloads import patient_payload
 
+from services.schedule import assert_bookable, doctors_with_availability
+
 router = APIRouter(prefix="/reception", tags=["reception"])
 
 
@@ -38,11 +40,7 @@ def register_patient(
     doctor = find_one(db, users, users.c.id == patient_in.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE)
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
-    if not doctor.get("is_available", True):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Selected doctor is currently unavailable",
-        )
+    assert_bookable(db, doctor)
 
     patient = create_patient_with_queue(
         db,
@@ -167,8 +165,7 @@ def transfer_patient(
     target_doctor = find_one(db, users, users.c.id == body.doctor_id, users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE)
     if not target_doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target doctor not found")
-    if not target_doctor.get("is_available", True):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Target doctor is currently unavailable")
+    assert_bookable(db, target_doctor)
 
     if patient.get("started_serving_at"):
         raise HTTPException(
@@ -229,9 +226,8 @@ def list_doctors(
     include_unavailable: bool = True,
 ):
     where = [users.c.role == models.UserRoleEnum.DOCTOR, users.c.account_status == models.AccountStatusEnum.ACTIVE]
-    if not include_unavailable:
-        where.append(users.c.is_available.is_(True))
-    return find_all(db, users, *where, order_by=users.c.name)
+    doctors = doctors_with_availability(db, find_all(db, users, *where, order_by=users.c.name), with_queue=True)
+    return doctors if include_unavailable else [d for d in doctors if d["bookable"]]
 
 
 @router.get("/dashboard/stats", response_model=schemas.DashboardStats)

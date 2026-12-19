@@ -185,6 +185,11 @@ export default function QueueBoard({ doctorId, tv = false }) {
               <span className="qb-serving-name">{serving.display_name}</span>
               <span className="qb-serving-hint">Please go to {screen.doctor_name}'s room</span>
             </>
+          ) : !upcoming.length && screen.closed_message ? (
+            <>
+              <strong className="qb-serving-token qb-closed">Closed</strong>
+              <span className="qb-serving-hint">{screen.closed_message.replace(/\.$/, "")}</span>
+            </>
           ) : (
             <>
               <strong className="qb-serving-token qb-dash">–</strong>
@@ -225,6 +230,9 @@ export default function QueueBoard({ doctorId, tv = false }) {
             <span>
               about <b>{screen.average_service_minutes} min</b> per patient
             </span>
+          ) : null}
+          {!screen.accepting_bookings && screen.availability_label ? (
+            <span className="qb-bookings-closed">No new bookings · {screen.availability_label}</span>
           ) : null}
           <span className={`qb-live ${state === "live" ? "" : "qb-offline"}`}>
             <i /> {state === "live" ? "Live" : "Reconnecting…"}

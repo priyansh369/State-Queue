@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime, time
 from typing import Literal, Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class UserBase(BaseModel):
@@ -296,7 +296,59 @@ class DoctorOut(BaseModel):
     id: int
     name: str
     is_available: bool
+    # Whether a booking can be made right now (working hours, leave, paused).
+    bookable: bool = True
+    availability_state: str = "open"
+    availability_label: str = ""
+    availability_message: str = ""
+    has_schedule: bool = False
+    closes_at: Optional[str] = None
+    queue_wait_minutes: Optional[int] = None
+    runs_past_closing: bool = False
     model_config = ConfigDict(from_attributes=True)
+
+
+class WorkingHours(BaseModel):
+    weekday: int = Field(ge=0, le=6)  # 0 = Monday
+    start: time
+    end: time
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.start >= self.end:
+            raise ValueError("The end time must be after the start time")
+        return self
+
+
+class ScheduleUpdate(BaseModel):
+    hours: list[WorkingHours] = Field(default_factory=list, max_length=7)
+
+    @model_validator(mode="after")
+    def _one_per_day(self):
+        days = [h.weekday for h in self.hours]
+        if len(days) != len(set(days)):
+            raise ValueError("Each day can only have one set of hours")
+        return self
+
+
+class LeaveCreate(BaseModel):
+    day: date
+    reason: Optional[str] = Field(default=None, max_length=120)
+
+
+class LeaveOut(BaseModel):
+    id: int
+    day: date
+    reason: Optional[str] = None
+
+
+class ScheduleOut(BaseModel):
+    doctor_id: int
+    doctor_name: str
+    timezone: str
+    hours: list[WorkingHours]
+    leave: list[LeaveOut]
+    availability: DoctorOut
 
 
 class UpdateDoctorAvailability(BaseModel):
@@ -367,6 +419,10 @@ class WaitingScreenSummary(BaseModel):
     upcoming_tokens: list[PublicToken]
     waiting_count: int = 0
     average_service_minutes: int = 0
+    # Working hours: whether new patients are being booked, and if not, why.
+    accepting_bookings: bool = True
+    availability_label: str = ""
+    closed_message: Optional[str] = None
     refreshed_at: datetime
 
 

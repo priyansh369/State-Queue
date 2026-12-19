@@ -8,6 +8,7 @@ from realtime import emit_queue_update
 from sms_notifications import notify_now_serving_soon_sms, notify_status_updated_sms
 from services.hospital import dashboard_analytics, map_queue_patient, write_audit_log
 from services.visits import complete_visit, start_visit
+from services.schedule import doctors_with_availability
 from ws_payloads import patient_payload
 
 router = APIRouter(prefix="/doctor", tags=["doctor"])
@@ -21,7 +22,7 @@ def get_my_availability(
     doctor = find_one(db, users, users.c.id == current_user["id"])
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
-    return {"id": doctor["id"], "name": doctor["name"], "is_available": doctor.get("is_available", True)}
+    return doctors_with_availability(db, [doctor])[0]
 
 
 @router.put("/availability", response_model=schemas.DoctorOut)
@@ -46,7 +47,7 @@ def update_my_availability(
         event_type="DOCTOR_AVAILABILITY_CHANGED",
         data={"doctor_id": doctor["id"], "is_available": body.is_available},
     )
-    return {"id": doctor["id"], "name": doctor["name"], "is_available": body.is_available}
+    return doctors_with_availability(db, [{**doctor, "is_available": body.is_available}])[0]
 
 
 @router.get("/queue", response_model=list[schemas.QueuePatient])

@@ -93,8 +93,9 @@ export default function ReceptionDashboard() {
         const response = await api.get("/reception/doctors");
         const registerOpts = response.data.map((doctor) => ({
           value: String(doctor.id),
-          label: doctor.is_available ? doctor.name : `${doctor.name} (Unavailable)`,
-          disabled: !doctor.is_available,
+          name: doctor.name,
+          label: doctor.availability_label ? `${doctor.name} (${doctor.availability_label})` : doctor.name,
+          disabled: !doctor.bookable,
         }));
         const firstAvailableDoctor = registerOpts.find((opt) => !opt.disabled)?.value ?? "";
         setDoctorOptions(registerOpts);
@@ -108,7 +109,7 @@ export default function ReceptionDashboard() {
         }));
         setFilterDoctorOptions([
           { value: "", label: "All doctors" },
-          ...registerOpts.map((opt) => ({ value: opt.value, label: opt.label })),
+          ...registerOpts.map((opt) => ({ value: opt.value, label: opt.name })),
         ]);
       } catch (error) {
         toast.error(error?.response?.data?.error?.message || "Failed to load doctors");

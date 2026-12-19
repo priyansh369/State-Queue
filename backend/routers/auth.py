@@ -42,6 +42,8 @@ from real_email import is_real_email
 from services.hospital import write_audit_log
 
 logger = logging.getLogger(__name__)
+from services.schedule import doctors_with_availability
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _CLEAR_RESET = {"reset_code_hash": None, "reset_expires_at": None, "reset_attempts": 0, "reset_issued_by": None}
@@ -311,14 +313,15 @@ def update_profile(
 
 @router.get("/doctors", response_model=list[schemas.DoctorOut])
 def list_doctors(db=DB):
-    return find_all(
+    """Public: every active doctor, with whether they can take a booking right now."""
+    doctors = find_all(
         db,
         users,
         users.c.role == models.UserRoleEnum.DOCTOR,
-        users.c.is_available.is_(True),
         users.c.account_status == models.AccountStatusEnum.ACTIVE,
         order_by=users.c.name,
     )
+    return doctors_with_availability(db, doctors, with_queue=True)
 
 
 _RESET_FAILED = "Invalid or expired reset code. Ask reception for a new one."

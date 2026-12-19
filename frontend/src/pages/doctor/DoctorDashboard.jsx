@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Modal from "../../components/common/Modal";
@@ -18,6 +19,7 @@ export default function DoctorDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isAvailable, setIsAvailable] = useState(true);
+  const [bookingStatus, setBookingStatus] = useState(null);
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
   const [clockMs, setClockMs] = useState(Date.now());
   const [queueSyncedAtMs, setQueueSyncedAtMs] = useState(Date.now());
@@ -47,6 +49,7 @@ export default function DoctorDashboard() {
       setQueue(queueRes.data);
       setQueueSyncedAtMs(Date.now());
       setIsAvailable(Boolean(availabilityRes.data?.is_available));
+      setBookingStatus(availabilityRes.data);
     } catch (error) {
       toast.error(error?.response?.data?.error?.message || "Failed to load doctor dashboard");
     } finally {
@@ -107,8 +110,9 @@ export default function DoctorDashboard() {
       setIsUpdatingAvailability(true);
       const response = await api.put("/doctor/availability", { is_available: !isAvailable });
       setIsAvailable(Boolean(response.data?.is_available));
+      setBookingStatus(response.data);
       toast.success(
-        response.data?.is_available ? "You are marked available" : "You are marked unavailable"
+        response.data?.is_available ? "Bookings resumed" : "New bookings paused"
       );
     } catch (error) {
       toast.error(error?.response?.data?.error?.message || "Failed to update availability");
@@ -136,16 +140,24 @@ export default function DoctorDashboard() {
       <div className="row-between">
         <h2>Doctor Dashboard</h2>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <span className={isAvailable ? "pill pill-success" : "pill pill-danger"}>
-            {isAvailable ? "Available" : "Unavailable"}
+          <span
+            className={`pill booking-pill ${(bookingStatus?.bookable ?? isAvailable) ? "pill-success" : "pill-danger"}`}
+            title={bookingStatus?.availability_message || undefined}
+          >
+            {(bookingStatus?.bookable ?? isAvailable) ? "Taking bookings" : "Not taking bookings"}
+            {bookingStatus?.availability_label ? ` · ${bookingStatus.availability_label}` : ""}
           </span>
-          <button className="secondary-btn" onClick={toggleAvailability} disabled={isUpdatingAvailability}>
-            {isUpdatingAvailability
-              ? "Updating..."
-              : isAvailable
-              ? "Go Unavailable"
-              : "Go Available"}
+          <button
+            className="secondary-btn"
+            onClick={toggleAvailability}
+            disabled={isUpdatingAvailability}
+            title="Stop or restart new bookings right now, whatever your hours say"
+          >
+            {isUpdatingAvailability ? "Updating..." : isAvailable ? "Pause bookings" : "Resume bookings"}
           </button>
+          <Link className="secondary-btn" to="/doctor/hours">
+            <Icon name="clock" size={16} /> Hours
+          </Link>
           {isRefreshing ? <LoadingSpinner label="Refreshing..." /> : null}
         </div>
       </div>

@@ -21,15 +21,18 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
     Index,
     Integer,
     MetaData,
+    SmallInteger,
     String,
     Table,
     Text,
+    Time,
     UniqueConstraint,
     create_engine,
     func,
@@ -191,6 +194,33 @@ sessions = Table(
     Column("expires_at", DateTime, nullable=False),
     Column("revoked_at", DateTime),
     Column("replaced_by", Integer),
+)
+
+# Weekly working hours: one row per working day (weekday 0 = Monday).
+# A doctor with no rows has no schedule and is bookable whenever available.
+doctor_hours = Table(
+    "doctor_hours",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("doctor_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("weekday", SmallInteger, nullable=False),
+    Column("start_time", Time, nullable=False),
+    Column("end_time", Time, nullable=False),
+    UniqueConstraint("doctor_id", "weekday", name="doctor_hours_doctor_weekday_key"),
+    CheckConstraint("weekday BETWEEN 0 AND 6", name="doctor_hours_weekday_check"),
+    CheckConstraint("start_time < end_time", name="doctor_hours_range_check"),
+)
+
+# Days off (leave, holidays) in clinic-local dates.
+doctor_leave = Table(
+    "doctor_leave",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("doctor_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("day", Date, nullable=False),
+    Column("reason", String(120)),
+    Column("created_at", DateTime, nullable=False),
+    UniqueConstraint("doctor_id", "day", name="doctor_leave_doctor_day_key"),
 )
 
 # Columns added after the first release. create_all() only creates missing

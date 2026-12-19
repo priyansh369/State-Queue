@@ -32,11 +32,12 @@ export default function WaitingRoomScreen() {
         <h2>Which room is this screen for?</h2>
         <p>Choose a doctor. The screen then shows their queue live, and you can bookmark the page.</p>
         {failed ? <p>Couldn't load the doctors. Check the connection and reload.</p> : null}
-        {doctors && !doctors.length ? <p>No doctors are available right now.</p> : null}
+        {doctors && !doctors.length ? <p>No doctors have been set up yet.</p> : null}
         <div className="qb-picker-grid">
           {(doctors || []).map((doctor) => (
             <Link key={doctor.id} className="qb-picker-item" to={`/waiting-screen/${doctor.id}`}>
               {doctor.name}
+              {doctor.availability_label ? <small>{doctor.availability_label}</small> : null}
             </Link>
           ))}
         </div>

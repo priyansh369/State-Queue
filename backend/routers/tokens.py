@@ -22,6 +22,7 @@ from services.opd import (
 )
 from services.visits import complete_visit, start_visit
 from ml_engine import compute_queue_estimates, estimate_next_service_minutes
+from services.schedule import doctor_availability
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
 
@@ -219,6 +220,7 @@ def get_waiting_screen(
             )
         }
     eta_by_patient = {e.patient["id"]: e.eta_minutes for e in compute_queue_estimates(db, doctor_id)}
+    info = doctor_availability(db, doctor)
 
     def public(token: dict | None, with_eta: bool = True) -> schemas.PublicToken | None:
         if not token:
@@ -240,6 +242,9 @@ def get_waiting_screen(
         upcoming_tokens=[public(t) for t in upcoming],
         waiting_count=count_waiting_tokens(db, doctor_id=doctor_id),
         average_service_minutes=int(round(estimate_next_service_minutes(db, doctor_id))),
+        accepting_bookings=info.bookable,
+        availability_label=info.label,
+        closed_message=None if info.bookable else info.message,
         refreshed_at=datetime.utcnow(),
     )
 

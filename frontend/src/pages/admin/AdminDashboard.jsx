@@ -3,6 +3,8 @@ import toast from "react-hot-toast";
 import { Select } from "../../components/common/FormControls";
 import Icon from "../../components/common/Icon";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import Modal from "../../components/common/Modal";
+import ScheduleEditor from "../../components/schedule/ScheduleEditor";
 import StatCard from "../../components/common/StatCard";
 import Table from "../../components/common/Table";
 import { initials, ROLE_LABEL } from "../../components/layout/Sidebar";
@@ -30,6 +32,7 @@ export default function AdminDashboard() {
   const { user } = useAuth();
   const [accounts, setAccounts] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [hoursFor, setHoursFor] = useState(null);
   const [roleFilter, setRoleFilter] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -218,7 +221,13 @@ export default function AdminDashboard() {
                   );
                 }
                 if (a.role === "admin" || a.id === user?.id || a.account_status === "pending") return null;
-                return a.account_status === "disabled" ? (
+                const hoursButton =
+                  a.role === "doctor" && a.account_status === "active" ? (
+                    <button type="button" className="secondary-btn" onClick={() => setHoursFor(a)}>
+                      Hours
+                    </button>
+                  ) : null;
+                const statusButton = a.account_status === "disabled" ? (
                   <button
                     type="button"
                     className="secondary-btn"
@@ -237,11 +246,21 @@ export default function AdminDashboard() {
                     Disable
                   </button>
                 );
+                return (
+                  <div className="row-actions">
+                    {hoursButton}
+                    {statusButton}
+                  </div>
+                );
               },
             },
           ]}
         />
       </div>
+
+      <Modal open={Boolean(hoursFor)} title={hoursFor ? `${hoursFor.name}: working hours` : ""} onClose={() => setHoursFor(null)} wide>
+        {hoursFor ? <ScheduleEditor doctorId={hoursFor.id} /> : null}
+      </Modal>
     </div>
   );
 }

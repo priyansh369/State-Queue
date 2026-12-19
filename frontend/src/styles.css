@@ -2909,3 +2909,297 @@ body.qb-body {
 .patient-stats + .turn-alerts {
   margin-top: var(--space-4);
 }
+
+/* ------------------------------------------------------------------
+   Doctor schedules
+   ------------------------------------------------------------------ */
+.modal.modal-wide {
+  max-width: 720px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.page-intro {
+  margin: -4px 0 var(--space-5);
+  color: var(--ink-500);
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.schedule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.schedule-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+}
+
+.schedule-status div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schedule-status span:not(.schedule-status-dot) {
+  font-size: 0.875rem;
+}
+
+.schedule-status.is-open {
+  background: var(--success-100);
+  color: var(--success-700);
+}
+
+.schedule-status.is-closed {
+  background: var(--warning-100);
+  color: var(--warning-700);
+}
+
+.schedule-status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.schedule-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.schedule-section-head h4 {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.schedule-section-head p {
+  margin: 4px 0 0;
+  color: var(--ink-500);
+  font-size: 0.875rem;
+}
+
+.schedule-section-head .link-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.schedule-note {
+  margin: 0 0 var(--space-3);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-50);
+  color: var(--ink-700);
+  font-size: 0.875rem;
+}
+
+.schedule-days {
+  border: 1px solid var(--border-200);
+  border-radius: var(--radius-md);
+}
+
+.schedule-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 52px;
+  padding: 8px 14px;
+}
+
+.schedule-day + .schedule-day {
+  border-top: 1px solid var(--border-200);
+}
+
+.schedule-day.is-off {
+  background: var(--surface-50);
+}
+
+.schedule-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 140px;
+  margin: 0;
+  color: var(--ink-900);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.schedule-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand-600);
+}
+
+.schedule-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-500);
+  font-size: 0.875rem;
+}
+
+.schedule-times input,
+.leave-form input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border-300);
+  border-radius: var(--radius-sm);
+  background: var(--surface-0);
+  color: var(--ink-900);
+  font: inherit;
+}
+
+.schedule-times input[aria-invalid="true"] {
+  border-color: var(--danger-600);
+}
+
+.schedule-off {
+  color: var(--ink-400);
+  font-size: 0.875rem;
+}
+
+.schedule-error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger-700);
+  font-size: 0.875rem;
+}
+
+.schedule-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.leave-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.leave-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-200);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.leave-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 14px;
+}
+
+.leave-list li + li {
+  border-top: 1px solid var(--border-200);
+}
+
+.leave-list li div {
+  display: flex;
+  flex-direction: column;
+}
+
+.leave-list li strong {
+  color: var(--ink-900);
+  font-size: 0.925rem;
+}
+
+.leave-list li span {
+  color: var(--ink-500);
+  font-size: 0.85rem;
+}
+
+.link-btn.danger {
+  color: var(--danger-700);
+}
+
+.booking-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warning-100);
+  color: var(--warning-700);
+  font-size: 0.875rem;
+}
+
+.booking-warning .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.qb-closed {
+  color: var(--qb-soft);
+  font-size: 6em;
+}
+
+.qb-bookings-closed {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.qb-picker-item small {
+  display: block;
+  margin-top: 0.3em;
+  color: var(--qb-soft);
+  font-size: 0.75em;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .schedule-day {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .schedule-times {
+    width: 100%;
+  }
+
+  .schedule-times input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .schedule-section-head {
+    flex-direction: column;
+  }
+
+  .leave-form {
+    grid-template-columns: 1fr;
+  }
+
+  .row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+.pill.booking-pill {
+  text-transform: none;
+}

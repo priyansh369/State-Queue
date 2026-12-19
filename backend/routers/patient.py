@@ -13,6 +13,7 @@ from services.hospital import (
 )
 from services.opd import create_opd_token
 from services.visits import find_active_token
+from services.schedule import assert_bookable
 from ws_payloads import patient_payload
 
 router = APIRouter(prefix="/patient", tags=["patient"])
@@ -48,11 +49,7 @@ def book_appointment(
     )
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
-    if not doctor.get("is_available", True):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Selected doctor is currently unavailable",
-        )
+    assert_bookable(db, doctor)
 
     patient = create_patient_with_queue(
         db,
