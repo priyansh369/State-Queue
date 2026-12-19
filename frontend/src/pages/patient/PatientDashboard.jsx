@@ -1,12 +1,92 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Select, TextInput } from "../../components/common/FormControls";
+import Icon from "../../components/common/Icon";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import StatCard from "../../components/common/StatCard";
 import Table from "../../components/common/Table";
 import { subscribeQueueUpdates } from "../../utils/realtime";
 import api from "../../utils/api";
 import { formatDateTime, formatStatus } from "../../utils/format";
+import {
+  alertForTurn,
+  alertsEnabled,
+  disableAlerts,
+  enableAlerts,
+  notificationPermission,
+  registerAlertWorker,
+  turnStage,
+} from "../../utils/turnAlerts";
+
+function TurnBanner({ patient, doctorName }) {
+  const stage = turnStage(patient);
+  if (!stage) return null;
+  const ahead = Number(patient.queue_number) - 1;
+  return (
+    <div className={`turn-banner turn-${stage}`} role="status" aria-live="assertive">
+      <Icon name="bell" size={22} />
+      <div>
+        <strong>{stage === "now" ? "It's your turn" : "Your turn is near"}</strong>
+        <span>
+          {stage === "now"
+            ? `Please go to ${doctorName || "the doctor"}'s room now.`
+            : `${ahead} ${ahead === 1 ? "person is" : "people are"} ahead of you. Please stay close.`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function TurnAlertsCard() {
+  const [enabled, setEnabled] = useState(alertsEnabled());
+  const [permission, setPermission] = useState(notificationPermission());
+
+  const turnOn = async () => {
+    const result = await enableAlerts();
+    setEnabled(true);
+    setPermission(result);
+    if (result === "granted") toast.success("We'll notify you when your turn is near.");
+  };
+  const turnOff = () => {
+    disableAlerts();
+    setEnabled(false);
+  };
+
+  let text;
+  if (!enabled) text = "Alerts are off. You'll need to keep an eye on this page.";
+  else if (permission === "granted")
+    text = "We'll send a notification when 2 people are ahead of you and again when it's your turn. Keep this tab open.";
+  else if (permission === "denied")
+    text = "Notifications are blocked in your browser settings. This page will still play a sound and show a banner. Keep it open.";
+  else if (permission === "unsupported")
+    text = "This browser can't show notifications. This page will play a sound and show a banner. Keep it open.";
+  else text = "Get a notification when your turn is near, even if you switch to another app or tab.";
+
+  return (
+    <div className="turn-alerts">
+      <div className="turn-alerts-icon">
+        <Icon name="bell" />
+      </div>
+      <div className="turn-alerts-text">
+        <strong>Turn alerts</strong>
+        <span>{text}</span>
+      </div>
+      {enabled && permission === "default" ? (
+        <button type="button" className="primary-btn" onClick={turnOn}>
+          Turn on notifications
+        </button>
+      ) : enabled ? (
+        <button type="button" className="secondary-btn" onClick={turnOff}>
+          Turn off
+        </button>
+      ) : (
+        <button type="button" className="secondary-btn" onClick={turnOn}>
+          Turn on
+        </button>
+      )}
+    </div>
+  );
+}
 
 const REFRESH_INTERVAL = 30000;
 
@@ -117,6 +197,18 @@ export default function PatientDashboard({ showBooking }) {
     });
     return () => unsubscribe();
   }, [currentStatus?.id]);
+
+  const doctorName = doctors.find((d) => d.value === String(currentStatus?.doctor_id))?.label;
+
+  useEffect(() => {
+    registerAlertWorker();
+  }, []);
+
+  // Alert once when the patient gets close to the front, and again at their turn.
+  useEffect(() => {
+    const alert = alertForTurn(currentStatus, doctorName);
+    if (alert) toast(`${alert.title}. ${alert.body}`, { icon: "🔔", duration: 10000, id: `turn-${alert.stage}` });
+  }, [currentStatus?.id, currentStatus?.status, currentStatus?.queue_number, doctorName]);
 
   const handleBook = async (event) => {
     event.preventDefault();
@@ -230,6 +322,8 @@ export default function PatientDashboard({ showBooking }) {
       ) : null}
 
       {showBooking ? <h3 className="section-heading">Your queue status</h3> : null}
+      <TurnBanner patient={currentStatus} doctorName={doctorName} />
+      {isWaiting ? <TurnAlertsCard /> : null}
       <div className="stat-grid patient-stats">
         <StatCard label="Queue Number" value={currentStatus ? currentStatus.queue_number : "-"} />
         <StatCard label="Status" value={currentStatus ? currentStatus.status : "-"} />
