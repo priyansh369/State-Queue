@@ -190,7 +190,6 @@ DISPOSABLE_DOMAINS: frozenset[str] = frozenset(
         "notmailinator.com",
         "nowmymail.com",
         "nurfuerspam.de",
-        "nus.edu.sg",
         "objectmail.com",
         "obobbo.com",
         "odnorazovoe.ru",
@@ -219,7 +218,6 @@ DISPOSABLE_DOMAINS: frozenset[str] = frozenset(
         "prtnx.com",
         "punkass.com",
         "putthisinyourspamdatabase.com",
-        "qq.com",
         "quickinbox.com",
         "rcpt.at",
         "recode.me",
@@ -248,7 +246,6 @@ DISPOSABLE_DOMAINS: frozenset[str] = frozenset(
         "shortmail.net",
         "shotmail.ru",
         "showslow.de",
-        "sify.com",
         "sinnlos-mail.de",
         "skeefmail.com",
         "slapsfromlastnight.com",
@@ -400,7 +397,6 @@ DISPOSABLE_DOMAINS: frozenset[str] = frozenset(
         "xmaily.com",
         "xoxy.net",
         "yapped.net",
-        "yeah.net",
         "yep.it",
         "yogamaven.com",
         "yomail.info",
@@ -508,7 +504,6 @@ DISPOSABLE_DOMAINS: frozenset[str] = frozenset(
         "xmaily.com",
         "xoxy.net",
         "yapped.net",
-        "yeah.net",
         "yep.it",
         "yogamaven.com",
         "yomail.info",
@@ -523,6 +518,18 @@ DISPOSABLE_DOMAINS: frozenset[str] = frozenset(
         "zoemail.com",
     }
 )
+
+# Real providers and institutions that public disposable lists sometimes include
+# by mistake. They are never blocked, even if someone re-adds them above.
+ALWAYS_ALLOWED_DOMAINS: frozenset[str] = frozenset(
+    {
+        "qq.com",  # Tencent mail, hundreds of millions of users
+        "yeah.net",  # NetEase mail (same company as 163.com / 126.com)
+        "sify.com",  # Indian ISP mail
+        "nus.edu.sg",  # National University of Singapore
+    }
+)
+DISPOSABLE_DOMAINS = DISPOSABLE_DOMAINS - ALWAYS_ALLOWED_DOMAINS
 
 
 @lru_cache(maxsize=1)
