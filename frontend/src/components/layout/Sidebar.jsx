@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
 import Icon, { BrandMark } from "../common/Icon";
 
@@ -8,10 +8,16 @@ function iconFor(label) {
   if (l.includes("waiting")) return "screen";
   if (l.includes("queue")) return "queue";
   if (l.includes("book")) return "book";
+  if (l.includes("profile")) return "user";
   return "dashboard";
 }
 
-const ROLE_LABEL = { patient: "Patient", doctor: "Doctor", receptionist: "Reception", admin: "Admin" };
+export const ROLE_LABEL = { patient: "Patient", doctor: "Doctor", receptionist: "Reception", admin: "Admin" };
+
+// Base URL of each role's workspace ("/reception" for receptionists).
+export function rolePath(role) {
+  return role === "receptionist" ? "/reception" : `/${role || ""}`;
+}
 
 export function initials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
@@ -48,11 +54,18 @@ export default function Sidebar({ links, open, onClose }) {
 
         {user ? (
           <div className="sidebar-user">
-            <span className="avatar">{initials(user.name)}</span>
-            <div className="sidebar-user-text">
-              <span className="sidebar-user-name">{user.name || "Signed in"}</span>
-              <span className="sidebar-user-role">{ROLE_LABEL[user.role] || user.role}</span>
-            </div>
+            <Link
+              to={`${rolePath(user.role)}/profile`}
+              className="sidebar-user-link"
+              onClick={onClose}
+              title="My profile"
+            >
+              <span className="avatar">{initials(user.name)}</span>
+              <span className="sidebar-user-text">
+                <span className="sidebar-user-name">{user.name || "Signed in"}</span>
+                <span className="sidebar-user-role">{ROLE_LABEL[user.role] || user.role}</span>
+              </span>
+            </Link>
             <button
               type="button"
               className="icon-btn"

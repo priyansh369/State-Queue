@@ -14,7 +14,19 @@ from auth_utils import (
     reset_code_matches,
     verify_password,
 )
-from database import DB, find_all, find_one, insert_row, update_rows, users, utcnow
+from database import (
+    DB,
+    audit_logs,
+    count,
+    find_all,
+    find_one,
+    insert_row,
+    patients,
+    update_returning,
+    update_rows,
+    users,
+    utcnow,
+)
 from real_email import is_real_email
 from services.hospital import write_audit_log
 
@@ -102,6 +114,89 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db=DB):
         role=user["role"],
         name=user["name"],
     )
+
+
+def _profile(db, user: dict) -> dict:
+    role = user["role"]
+    if role == models.UserRoleEnum.PATIENT:
+        activity = count(db, patients, patients.c.user_id == user["id"])
+        label = "Visits booked"
+    elif role == models.UserRoleEnum.DOCTOR:
+        activity = count(
+            db,
+            patients,
+            patients.c.doctor_id == user["id"],
+            patients.c.status == models.StatusEnum.COMPLETED,
+        )
+        label = "Patients seen"
+    else:
+        activity = count(db, audit_logs, audit_logs.c.user_id == user["id"])
+        label = "Actions recorded"
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "role": role,
+        "is_available": bool(user.get("is_available", True)),
+        "created_at": user["created_at"],
+        "activity_count": activity,
+        "activity_label": label,
+    }
+
+
+@router.get("/me", response_model=schemas.ProfileOut)
+def read_profile(db=DB, current_user: dict = Depends(get_current_user)):
+    return _profile(db, current_user)
+
+
+@router.put("/me", response_model=schemas.ProfileOut)
+def update_profile(
+    payload: schemas.ProfileUpdate,
+    db=DB,
+    current_user: dict = Depends(get_current_user),
+):
+    changes: dict = {}
+    if payload.name != current_user["name"]:
+        changes["name"] = payload.name
+
+    if payload.email.lower() != current_user["email"].lower():
+        # Changing the login email needs the password, like changing the password does.
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.get("password", "")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Enter your current password to change your email",
+            )
+        ok, reason = is_real_email(payload.email)
+        if not ok:
+            logger.info("Rejected email change for user id=%s: %s", current_user["id"], reason)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Please use a real, deliverable email address. "
+                    "Disposable and typo'd domains are not accepted."
+                ),
+            )
+        existing = _find_user_by_email(db, payload.email)
+        if existing and existing["id"] != current_user["id"]:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+        changes["email"] = payload.email
+    elif payload.email != current_user["email"]:
+        changes["email"] = payload.email  # same address, different letter case: no checks needed
+
+    if not changes:
+        return _profile(db, current_user)
+
+    try:
+        with db.begin_nested():
+            updated = update_returning(db, users, changes, users.c.id == current_user["id"])
+    except IntegrityError:
+        # Lost a race with someone registering the same email.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+
+    write_audit_log(db, user_id=current_user["id"], action="PROFILE_UPDATED")
+    return _profile(db, updated)
 
 
 @router.get("/doctors", response_model=list[schemas.DoctorOut])

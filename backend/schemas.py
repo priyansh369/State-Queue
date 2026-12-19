@@ -54,6 +54,23 @@ class Token(BaseModel):
     name: str
 
 
+class ProfileOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+    is_available: bool
+    created_at: datetime
+    # Patient: visits booked. Doctor: patients seen. Others: actions in the audit log.
+    activity_count: int
+    activity_label: str
+
+
+class ProfileUpdate(UserBase):
+    # Required only when the email changes, so a borrowed session can't take over the account.
+    current_password: Optional[str] = Field(default=None, max_length=72)
+
+
 class RegistrationResponse(BaseModel):
     id: int
     name: str

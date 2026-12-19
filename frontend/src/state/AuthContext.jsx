@@ -111,8 +111,19 @@ export function AuthProvider({ children }) {
     toast.success("Registered successfully");
   };
 
+  // Keep the signed-in user's name/email in sync after a profile edit.
+  const updateUser = (changes) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...changes };
+      const stored = readStoredAuth();
+      if (stored) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, user: next }));
+      return next;
+    });
+  };
+
   const contextValue = useMemo(
-    () => ({ user, token, isInitializing, login, register, logout }),
+    () => ({ user, token, isInitializing, login, register, logout, updateUser }),
     [user, token, isInitializing]
   );
 

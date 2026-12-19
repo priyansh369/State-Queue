@@ -1,9 +1,29 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
 import { useNotifications } from "../../state/NotificationContext";
 import ChangePasswordModal from "../common/ChangePasswordModal";
 import Icon from "../common/Icon";
-import { initials } from "./Sidebar";
+import { initials, ROLE_LABEL, rolePath } from "./Sidebar";
+
+// Close a popup when the user clicks outside it or presses Escape.
+function useDismiss(open, ref, close) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) close();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, ref, close]);
+}
 
 const TITLE_BY_ROLE = {
   patient: "Patient portal",
@@ -13,21 +33,24 @@ const TITLE_BY_ROLE = {
 };
 
 export default function Header({ onMenuToggle }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { items, unreadCount, markAllRead, clearAll } = useNotifications();
   const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const panelRef = useRef(null);
+  const menuRef = useRef(null);
+  const closePanel = useRef(() => setOpen(false)).current;
+  const closeMenu = useRef(() => setMenuOpen(false)).current;
 
-  // Close the notification panel on outside click.
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => {
-      if (panelRef.current && !panelRef.current.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useDismiss(open, panelRef, closePanel);
+  useDismiss(menuOpen, menuRef, closeMenu);
+
+  const menuAction = (action) => () => {
+    setMenuOpen(false);
+    action();
+  };
 
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
@@ -42,15 +65,6 @@ export default function Header({ onMenuToggle }) {
       </div>
       {user && (
         <div className="header-right">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setPasswordOpen(true)}
-            aria-label="Change password"
-            title="Change password"
-          >
-            <Icon name="lock" size={18} />
-          </button>
           <div className="header-notifications" ref={panelRef}>
             <button
               type="button"
@@ -58,6 +72,7 @@ export default function Header({ onMenuToggle }) {
               onClick={() => {
                 const next = !open;
                 setOpen(next);
+                setMenuOpen(false);
                 if (next) markAllRead();
               }}
               aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"}
@@ -97,9 +112,61 @@ export default function Header({ onMenuToggle }) {
               </div>
             ) : null}
           </div>
-          <span className="avatar header-avatar" title={user.name}>
-            {initials(user.name)}
-          </span>
+          <div className="profile-menu-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className="avatar header-avatar"
+              onClick={() => {
+                setMenuOpen((prev) => !prev);
+                setOpen(false);
+              }}
+              aria-label="Account menu"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title={user.name}
+            >
+              {initials(user.name)}
+            </button>
+            {menuOpen ? (
+              <div className="profile-menu" role="menu">
+                <div className="profile-menu-head">
+                  <span className="avatar">{initials(user.name)}</span>
+                  <div className="profile-menu-who">
+                    <strong>{user.name || "Signed in"}</strong>
+                    {user.email ? <span>{user.email}</span> : null}
+                    <span className="profile-menu-role">{ROLE_LABEL[user.role] || user.role}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="profile-menu-item"
+                  onClick={menuAction(() => navigate(`${rolePath(user.role)}/profile`))}
+                >
+                  <Icon name="user" size={17} />
+                  My profile
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="profile-menu-item"
+                  onClick={menuAction(() => setPasswordOpen(true))}
+                >
+                  <Icon name="lock" size={17} />
+                  Change password
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="profile-menu-item profile-menu-danger"
+                  onClick={menuAction(() => logout())}
+                >
+                  <Icon name="logout" size={17} />
+                  Log out
+                </button>
+              </div>
+            ) : null}
+          </div>
           <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
         </div>
       )}

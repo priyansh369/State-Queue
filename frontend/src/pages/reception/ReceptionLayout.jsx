@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import AppShell from "../../components/layout/AppShell";
+import ProfilePage from "../profile/ProfilePage";
 import ReceptionDashboard from "./ReceptionDashboard";
 import TokensPage from "./TokensPage";
 import WaitingScreenPage from "./WaitingScreenPage";
@@ -9,6 +10,7 @@ export default function ReceptionLayout() {
     { to: "/reception", label: "Queue & Registration" },
     { to: "/reception/tokens", label: "Tokens" },
     { to: "/reception/waiting-screen", label: "Waiting Screen" },
+    { to: "/reception/profile", label: "My profile" },
   ];
   return (
     <AppShell links={links}>
@@ -16,6 +18,7 @@ export default function ReceptionLayout() {
         <Route index element={<ReceptionDashboard />} />
         <Route path="tokens" element={<TokensPage />} />
         <Route path="waiting-screen" element={<WaitingScreenPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Routes>
     </AppShell>
   );
